@@ -1,0 +1,25 @@
+{
+  "name": "security-skill-picker",
+  "version": "0.3.0",
+  "description": "A Claude Code skill that fingerprints a repo, picks the right security review skills from skills.sh, installs them and runs the review.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "test": "node --test test/fingerprint.test.mjs test/select.test.mjs test/skills-api.test.mjs test/install.test.mjs test/redact.test.mjs test/ranking.test.mjs",
+    "lint": "eslint .",
+    "check": "node tools/validate-skill.mjs",
+    "build": "npm run check && node tools/build-skill.mjs",
+    "fingerprint": "node skills/security-skill-picker/scripts/fingerprint.mjs",
+    "plan": "node skills/security-skill-picker/scripts/select.mjs",
+    "demo": "node skills/security-skill-picker/scripts/select.mjs --repo test/fixtures/repos/node-sql-api --fixtures test/fixtures/skills-sh.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0"
+  }
+}

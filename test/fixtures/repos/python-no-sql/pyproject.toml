@@ -1,0 +1,9 @@
+[project]
+name = "weather-cli"
+description = "A tiny tool, not a django or sqlalchemy app"
+dependencies = [
+  "requests>=2.31",
+  "rich[jupyter]>=13",
+]
+[project.optional-dependencies]
+dev = ["pytest"]

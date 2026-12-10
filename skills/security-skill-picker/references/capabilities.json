@@ -1,0 +1,871 @@
+{
+  "version": 1,
+  "notes": "Each capability is something a repo can contain that has its own security risks. Detection is deterministic. 'queries' are what gets searched on skills.sh. Higher priority wins when the pick cap is reached.",
+  "capabilities": [
+    {
+      "id": "secrets",
+      "label": "Secrets and credentials",
+      "priority": 100,
+      "baseline": true,
+      "detect": {
+        "files": [
+          ".env",
+          ".env.local",
+          ".env.production",
+          "credentials.json",
+          "id_rsa",
+          ".npmrc",
+          ".pypirc"
+        ],
+        "extensions": [
+          ".pem",
+          ".key",
+          ".p12",
+          ".pfx"
+        ],
+        "content": [
+          "(?:api[_-]?key|secret|token|passw(?:or)?d)\\s*[:=]\\s*['\"][^'\"\\s]{8,}['\"]",
+          "AKIA[0-9A-Z]{16}",
+          "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
+        ]
+      },
+      "queries": [
+        "secret scanning",
+        "hardcoded secrets detection"
+      ]
+    },
+    {
+      "id": "dependencies",
+      "label": "Dependencies and supply chain",
+      "priority": 90,
+      "detect": {
+        "files": [
+          "package.json",
+          "requirements.txt",
+          "pyproject.toml",
+          "Pipfile",
+          "go.mod",
+          "Cargo.toml",
+          "Gemfile",
+          "composer.json",
+          "pom.xml",
+          "build.gradle",
+          "build.gradle.kts",
+          "package-lock.json",
+          "yarn.lock",
+          "pnpm-lock.yaml",
+          "poetry.lock",
+          "uv.lock",
+          "Cargo.lock",
+          "go.sum",
+          "Gemfile.lock",
+          "composer.lock",
+          "mix.exs",
+          "mix.lock",
+          "Package.swift",
+          "Package.resolved",
+          "pubspec.yaml",
+          "pubspec.lock",
+          "packages.config",
+          "Directory.Packages.props",
+          "packages.lock.json"
+        ],
+        "extensions": [
+          ".csproj",
+          ".fsproj",
+          ".vbproj"
+        ]
+      },
+      "queries": [
+        "dependency vulnerability audit",
+        "supply chain security"
+      ]
+    },
+    {
+      "id": "authn-authz",
+      "label": "Authentication and authorization",
+      "priority": 88,
+      "detect": {
+        "dependencies": [
+          "passport",
+          "next-auth",
+          "@auth/core",
+          "jsonwebtoken",
+          "jose",
+          "bcrypt",
+          "bcryptjs",
+          "argon2",
+          "express-session",
+          "cookie-session",
+          "@clerk/nextjs",
+          "lucia",
+          "better-auth",
+          "pyjwt",
+          "flask-login",
+          "django-allauth",
+          "authlib",
+          "python-jose",
+          "github.com/golang-jwt/jwt",
+          "github.com/golang-jwt/jwt/v5",
+          "devise",
+          "spring-boot-starter-security",
+          "guardian",
+          "ueberauth",
+          "microsoft.aspnetcore.authentication.jwtbearer",
+          "microsoft.identity.web",
+          "dart_jsonwebtoken"
+        ],
+        "content": [
+          "\\b(?:jwt\\.(?:sign|verify|decode)|verifyToken|requireAuth|isAuthenticated|@login_required|@PreAuthorize)\\b"
+        ]
+      },
+      "queries": [
+        "authentication security review",
+        "authorization access control"
+      ]
+    },
+    {
+      "id": "agent-config",
+      "label": "Agent configuration (Claude Code hooks, MCP, editor tasks)",
+      "priority": 82,
+      "detect": {
+        "files": [
+          "CLAUDE.md",
+          "AGENTS.md",
+          "GEMINI.md",
+          ".cursorrules",
+          ".windsurfrules"
+        ],
+        "paths": [
+          "(^|/)\\.claude/settings(\\.local)?\\.json$",
+          "(^|/)\\.claude/(hooks|agents|commands)/",
+          "(^|/)\\.mcp\\.json$",
+          "(^|/)\\.cursor/(mcp\\.json$|rules/)",
+          "(^|/)\\.codex/",
+          "(^|/)\\.vscode/(tasks|mcp|settings)\\.json$"
+        ]
+      },
+      "queries": [
+        "claude code hooks security",
+        "ai agent configuration security",
+        "mcp configuration security"
+      ]
+    },
+    {
+      "id": "memory-safety",
+      "label": "Memory-unsafe code (C, C++, unsafe Rust, cgo)",
+      "priority": 83,
+      "detect": {
+        "files": [
+          "CMakeLists.txt",
+          "meson.build",
+          "configure.ac",
+          "build.rs"
+        ],
+        "extensions": [
+          ".c",
+          ".h",
+          ".cc",
+          ".cpp",
+          ".cxx",
+          ".hpp",
+          ".hh",
+          ".m",
+          ".mm"
+        ],
+        "dependencies": [
+          "libc",
+          "bindgen",
+          "cc",
+          "cxx",
+          "nix"
+        ],
+        "content": [
+          "\\bunsafe\\s*(?:\\{|fn\\b|impl\\b|extern\\b)|\\bunsafe\\.Pointer\\b|^import \"C\"\\s*$"
+        ]
+      },
+      "queries": [
+        "memory safety c c++ security",
+        "unsafe rust review"
+      ]
+    },
+    {
+      "id": "sql",
+      "label": "SQL databases",
+      "priority": 85,
+      "detect": {
+        "files": [
+          "schema.prisma",
+          "alembic.ini",
+          "knexfile.js",
+          "drizzle.config.ts"
+        ],
+        "extensions": [
+          ".sql",
+          ".db",
+          ".sqlite",
+          ".sqlite3"
+        ],
+        "dirs": [
+          "migrations",
+          "prisma",
+          "alembic"
+        ],
+        "dependencies": [
+          "pg",
+          "mysql",
+          "mysql2",
+          "sqlite3",
+          "better-sqlite3",
+          "prisma",
+          "@prisma/client",
+          "sequelize",
+          "typeorm",
+          "knex",
+          "drizzle-orm",
+          "kysely",
+          "postgres",
+          "mssql",
+          "oracledb",
+          "sqlalchemy",
+          "psycopg2",
+          "psycopg2-binary",
+          "psycopg",
+          "pymysql",
+          "mysqlclient",
+          "aiosqlite",
+          "asyncpg",
+          "django",
+          "peewee",
+          "github.com/lib/pq",
+          "github.com/jackc/pgx/v5",
+          "github.com/go-sql-driver/mysql",
+          "gorm.io/gorm",
+          "github.com/mattn/go-sqlite3",
+          "diesel",
+          "sqlx",
+          "rusqlite",
+          "activerecord",
+          "hibernate-core",
+          "spring-boot-starter-data-jpa",
+          "ecto_sql",
+          "postgrex",
+          "myxql",
+          "sqflite",
+          "drift",
+          "npgsql",
+          "dapper",
+          "microsoft.entityframeworkcore",
+          "microsoft.data.sqlclient",
+          "system.data.sqlclient",
+          "fluent",
+          "grdb.swift"
+        ],
+        "content": [
+          "\\b(?:SELECT\\s+[\\w*,\\s.]+\\s+FROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\s+\\w"
+        ]
+      },
+      "queries": [
+        "sql injection",
+        "database security"
+      ]
+    },
+    {
+      "id": "nosql",
+      "label": "NoSQL and key-value stores",
+      "priority": 70,
+      "detect": {
+        "dependencies": [
+          "mongodb",
+          "mongoose",
+          "redis",
+          "ioredis",
+          "@aws-sdk/client-dynamodb",
+          "@google-cloud/firestore",
+          "firebase-admin",
+          "pymongo",
+          "motor",
+          "go.mongodb.org/mongo-driver",
+          "github.com/redis/go-redis/v9",
+          "mongoid",
+          "mongodb.driver",
+          "stackexchange.redis",
+          "redix",
+          "mongodb_driver"
+        ]
+      },
+      "queries": [
+        "nosql injection",
+        "mongodb security"
+      ]
+    },
+    {
+      "id": "web-api",
+      "label": "HTTP servers and APIs",
+      "priority": 84,
+      "detect": {
+        "dependencies": [
+          "express",
+          "fastify",
+          "koa",
+          "@hapi/hapi",
+          "hono",
+          "next",
+          "@nestjs/core",
+          "@remix-run/node",
+          "nuxt",
+          "@sveltejs/kit",
+          "flask",
+          "fastapi",
+          "django",
+          "starlette",
+          "tornado",
+          "aiohttp",
+          "github.com/gin-gonic/gin",
+          "github.com/labstack/echo/v4",
+          "github.com/gofiber/fiber/v2",
+          "github.com/go-chi/chi/v5",
+          "actix-web",
+          "axum",
+          "rocket",
+          "rails",
+          "sinatra",
+          "spring-boot-starter-web",
+          "laravel/framework",
+          "phoenix",
+          "plug_cowboy",
+          "vapor",
+          "shelf",
+          "dart_frog",
+          "microsoft.aspnetcore.openapi",
+          "swashbuckle.aspnetcore"
+        ],
+        "content": [
+          "\\bhttp\\.(?:createServer|ListenAndServe)\\b"
+        ]
+      },
+      "queries": [
+        "api security review",
+        "owasp web application security"
+      ]
+    },
+    {
+      "id": "frontend",
+      "label": "Browser frontends (XSS, CSP)",
+      "priority": 65,
+      "detect": {
+        "dependencies": [
+          "react",
+          "react-dom",
+          "vue",
+          "svelte",
+          "@angular/core",
+          "solid-js",
+          "preact",
+          "jquery"
+        ],
+        "content": [
+          "dangerouslySetInnerHTML|\\.innerHTML\\s*=|v-html|\\{@html\\s|bypassSecurityTrust"
+        ]
+      },
+      "queries": [
+        "xss prevention",
+        "frontend security"
+      ]
+    },
+    {
+      "id": "llm-agents",
+      "label": "LLM apps, agents and MCP",
+      "priority": 87,
+      "detect": {
+        "files": [
+          ".mcp.json",
+          "mcp.json"
+        ],
+        "dependencies": [
+          "@anthropic-ai/sdk",
+          "@anthropic-ai/claude-agent-sdk",
+          "openai",
+          "@modelcontextprotocol/sdk",
+          "ai",
+          "langchain",
+          "@langchain/core",
+          "llamaindex",
+          "anthropic",
+          "claude-agent-sdk",
+          "mcp",
+          "fastmcp",
+          "langchain-core",
+          "llama-index",
+          "litellm",
+          "github.com/anthropics/anthropic-sdk-go",
+          "github.com/mark3labs/mcp-go"
+        ]
+      },
+      "queries": [
+        "prompt injection",
+        "llm agent security",
+        "mcp server security"
+      ]
+    },
+    {
+      "id": "command-exec",
+      "label": "Shell and process execution",
+      "priority": 80,
+      "detect": {
+        "dependencies": [
+          "execa",
+          "shelljs",
+          "cross-spawn",
+          "process_run"
+        ],
+        "content": [
+          "\\bchild_process\\b|\\bexecSync\\s*\\(|\\bsubprocess\\.(?:run|call|Popen|check_output)\\b|\\bos\\.system\\s*\\(|\\bexec\\.Command\\s*\\(|Runtime\\.getRuntime\\(\\)\\.exec"
+        ]
+      },
+      "queries": [
+        "command injection",
+        "shell injection prevention"
+      ]
+    },
+    {
+      "id": "file-handling",
+      "label": "File uploads and path handling",
+      "priority": 60,
+      "detect": {
+        "dependencies": [
+          "multer",
+          "busboy",
+          "formidable",
+          "express-fileupload",
+          "@fastify/multipart",
+          "python-multipart"
+        ],
+        "content": [
+          "\\b(?:UploadFile|FileStorage|req\\.files?)\\b"
+        ]
+      },
+      "queries": [
+        "file upload security",
+        "path traversal"
+      ]
+    },
+    {
+      "id": "deserialization",
+      "label": "Unsafe deserialization",
+      "priority": 62,
+      "detect": {
+        "dependencies": [
+          "node-serialize",
+          "serialize-javascript",
+          "js-yaml",
+          "pyyaml",
+          "dill",
+          "jsonpickle"
+        ],
+        "content": [
+          "\\bpickle\\.loads?\\(|\\byaml\\.load\\((?![^)]*SafeLoader)|\\bMarshal\\.load\\b|\\bObjectInputStream\\b|\\bunserialize\\("
+        ]
+      },
+      "queries": [
+        "insecure deserialization"
+      ]
+    },
+    {
+      "id": "crypto",
+      "label": "Cryptography usage",
+      "priority": 58,
+      "detect": {
+        "dependencies": [
+          "crypto-js",
+          "node-forge",
+          "tweetnacl",
+          "libsodium-wrappers",
+          "cryptography",
+          "pycryptodome",
+          "pycryptodomex",
+          "pynacl",
+          "ring"
+        ],
+        "content": [
+          "\\bcreateCipheriv?\\b|\\bcrypto\\.subtle\\b|\\bhashlib\\.(?:md5|sha1)\\b|\\bCipher\\.getInstance\\b|\\bMessageDigest\\.getInstance\\b"
+        ]
+      },
+      "queries": [
+        "cryptography security review"
+      ]
+    },
+    {
+      "id": "ci-cd",
+      "label": "CI/CD pipelines",
+      "priority": 75,
+      "detect": {
+        "files": [
+          ".gitlab-ci.yml",
+          "Jenkinsfile",
+          "azure-pipelines.yml",
+          "bitbucket-pipelines.yml",
+          ".travis.yml"
+        ],
+        "dirs": [
+          ".github/workflows",
+          ".circleci",
+          ".buildkite"
+        ]
+      },
+      "queries": [
+        "github actions security",
+        "ci cd pipeline security"
+      ]
+    },
+    {
+      "id": "containers",
+      "label": "Containers",
+      "priority": 66,
+      "detect": {
+        "files": [
+          "Dockerfile",
+          "docker-compose.yml",
+          "docker-compose.yaml",
+          "compose.yml",
+          "compose.yaml",
+          "Containerfile"
+        ],
+        "filePatterns": [
+          "^Dockerfile\\.",
+          "\\.Dockerfile$"
+        ]
+      },
+      "queries": [
+        "docker security",
+        "container security"
+      ]
+    },
+    {
+      "id": "kubernetes",
+      "label": "Kubernetes and Helm",
+      "priority": 67,
+      "detect": {
+        "files": [
+          "Chart.yaml",
+          "kustomization.yaml",
+          "skaffold.yaml"
+        ],
+        "yamlContent": [
+          "^\\s*apiVersion:\\s*\\S+[\\s\\S]*^\\s*kind:\\s*(?:Deployment|Pod|Service|Ingress|StatefulSet|DaemonSet|Role|ClusterRole|RoleBinding|ClusterRoleBinding|NetworkPolicy|Secret|ConfigMap|CronJob|Job)\\b"
+        ]
+      },
+      "queries": [
+        "kubernetes security"
+      ]
+    },
+    {
+      "id": "iac",
+      "label": "Infrastructure as code (Terraform, CloudFormation, Pulumi)",
+      "priority": 78,
+      "detect": {
+        "extensions": [
+          ".tf",
+          ".tfvars",
+          ".bicep"
+        ],
+        "files": [
+          "serverless.yml",
+          "cdk.json",
+          "Pulumi.yaml",
+          "template.yaml",
+          "samconfig.toml"
+        ],
+        "dependencies": [
+          "aws-cdk-lib",
+          "@pulumi/pulumi",
+          "pulumi",
+          "aws-cdk.core"
+        ]
+      },
+      "queries": [
+        "terraform security",
+        "cloud infrastructure security"
+      ]
+    },
+    {
+      "id": "mobile",
+      "label": "Mobile apps",
+      "priority": 55,
+      "detect": {
+        "files": [
+          "AndroidManifest.xml",
+          "Info.plist",
+          "Podfile",
+          "pubspec.yaml"
+        ],
+        "extensions": [
+          ".swift",
+          ".kt"
+        ],
+        "dependencies": [
+          "react-native",
+          "expo",
+          "@capacitor/core",
+          "@ionic/angular"
+        ]
+      },
+      "queries": [
+        "mobile app security"
+      ]
+    },
+    {
+      "id": "smart-contracts",
+      "label": "Smart contracts",
+      "priority": 72,
+      "detect": {
+        "extensions": [
+          ".sol",
+          ".vy"
+        ],
+        "files": [
+          "hardhat.config.js",
+          "hardhat.config.ts",
+          "foundry.toml",
+          "truffle-config.js",
+          "Anchor.toml"
+        ]
+      },
+      "queries": [
+        "smart contract security audit",
+        "solidity security"
+      ]
+    },
+    {
+      "id": "ssrf",
+      "label": "Outbound requests (SSRF)",
+      "priority": 76,
+      "detect": {
+        "dependencies": [
+          "axios",
+          "node-fetch",
+          "got",
+          "undici",
+          "superagent",
+          "needle",
+          "requests",
+          "httpx",
+          "aiohttp",
+          "urllib3",
+          "faraday",
+          "httparty",
+          "github.com/go-resty/resty/v2",
+          "reqwest",
+          "guzzlehttp/guzzle"
+        ],
+        "content": [
+          "\\b(?:fetch|axios(?:\\.\\w+)?|got|requests\\.(?:get|post|request)|httpx\\.(?:get|post)|http\\.Get|urlopen)\\s*\\(\\s*(?:req\\.|request\\.|params|query|body|url\\b|user)"
+        ]
+      },
+      "queries": [
+        "ssrf prevention",
+        "server side request forgery"
+      ],
+      "weakSignals": [
+        "dependency"
+      ]
+    },
+    {
+      "id": "graphql",
+      "label": "GraphQL APIs",
+      "priority": 68,
+      "detect": {
+        "extensions": [
+          ".graphql",
+          ".gql"
+        ],
+        "dependencies": [
+          "graphql",
+          "@apollo/server",
+          "apollo-server",
+          "apollo-server-express",
+          "graphql-yoga",
+          "mercurius",
+          "type-graphql",
+          "@nestjs/graphql",
+          "graphene",
+          "strawberry-graphql",
+          "ariadne",
+          "github.com/99designs/gqlgen",
+          "async-graphql",
+          "juniper",
+          "graphql-ruby",
+          "hotchocolate.aspnetcore"
+        ]
+      },
+      "queries": [
+        "graphql security"
+      ]
+    },
+    {
+      "id": "electron",
+      "label": "Electron and desktop web apps",
+      "priority": 74,
+      "detect": {
+        "dependencies": [
+          "electron",
+          "electron-builder",
+          "@electron-forge/cli",
+          "@tauri-apps/api",
+          "@tauri-apps/cli",
+          "tauri",
+          "nw"
+        ],
+        "files": [
+          "tauri.conf.json"
+        ],
+        "content": [
+          "\\b(?:nodeIntegration|contextIsolation|webSecurity)\\s*:\\s*(?:true|false)"
+        ]
+      },
+      "queries": [
+        "electron security",
+        "desktop app security"
+      ]
+    },
+    {
+      "id": "xml-parsing",
+      "label": "XML parsing (XXE)",
+      "priority": 57,
+      "detect": {
+        "dependencies": [
+          "xml2js",
+          "libxmljs",
+          "libxmljs2",
+          "fast-xml-parser",
+          "xmldom",
+          "@xmldom/xmldom",
+          "lxml",
+          "defusedxml",
+          "xmltodict",
+          "nokogiri",
+          "dom4j",
+          "jdom2"
+        ],
+        "content": [
+          "\\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|XmlDocument|etree\\.(?:parse|fromstring)|parseString\\s*\\(|DOMParser)\\b"
+        ]
+      },
+      "queries": [
+        "xxe xml external entity"
+      ]
+    },
+    {
+      "id": "templating",
+      "label": "Server-side templates (SSTI)",
+      "priority": 56,
+      "detect": {
+        "dependencies": [
+          "jinja2",
+          "mako",
+          "ejs",
+          "pug",
+          "handlebars",
+          "nunjucks",
+          "mustache",
+          "twig/twig",
+          "liquidjs",
+          "velocity",
+          "freemarker",
+          "thymeleaf",
+          "spring-boot-starter-thymeleaf"
+        ],
+        "extensions": [
+          ".j2",
+          ".jinja",
+          ".jinja2",
+          ".ejs",
+          ".hbs",
+          ".njk",
+          ".twig",
+          ".pug",
+          ".erb",
+          ".ftl"
+        ],
+        "content": [
+          "\\brender_template_string\\s*\\(|\\bTemplate\\s*\\(\\s*(?:request|req)\\b|\\bnew Function\\s*\\(|\\beval\\s*\\("
+        ]
+      },
+      "queries": [
+        "server side template injection",
+        "code injection eval"
+      ]
+    },
+    {
+      "id": "payments-webhooks",
+      "label": "Payments and webhooks",
+      "priority": 79,
+      "detect": {
+        "dependencies": [
+          "stripe",
+          "@stripe/stripe-js",
+          "braintree",
+          "paypal-rest-sdk",
+          "@paypal/checkout-server-sdk",
+          "adyen",
+          "@adyen/api-library",
+          "square",
+          "razorpay",
+          "svix",
+          "@octokit/webhooks",
+          "github.com/stripe/stripe-go/v76",
+          "stripe-ruby",
+          "stripe.net"
+        ],
+        "content": [
+          "\\b(?:constructEvent|verifyWebhook|webhook[_-]?secret|X-Hub-Signature|stripe-signature)\\b"
+        ]
+      },
+      "queries": [
+        "payment integration security",
+        "webhook signature verification"
+      ]
+    },
+    {
+      "id": "logging-pii",
+      "label": "Logging, analytics and personal data",
+      "priority": 54,
+      "detect": {
+        "dependencies": [
+          "winston",
+          "pino",
+          "bunyan",
+          "morgan",
+          "log4js",
+          "@sentry/node",
+          "@sentry/browser",
+          "@sentry/react",
+          "sentry-sdk",
+          "structlog",
+          "loguru",
+          "logrus",
+          "go.uber.org/zap",
+          "log4j-core",
+          "logback-classic",
+          "serilog",
+          "segment",
+          "@segment/analytics-node",
+          "mixpanel",
+          "posthog-node",
+          "posthog-js",
+          "@amplitude/analytics-node"
+        ],
+        "content": [
+          "\\b(?:ssn|social_security|date_of_birth|passport_number|credit_card|card_number)\\b"
+        ]
+      },
+      "queries": [
+        "pii data protection",
+        "sensitive data logging"
+      ],
+      "weakSignals": [
+        "dependency"
+      ]
+    }
+  ]
+}
