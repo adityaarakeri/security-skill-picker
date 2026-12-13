@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, extname, join, relative, sep } from 'node:path';
+import { sensitiveText, safeLabel } from './redact.mjs';
 import { isManifest, parseManifest } from './manifests.mjs';
 
 /** Folders that hold generated, vendored or tool-owned files. */
@@ -48,6 +49,8 @@ export async function fingerprintRepo(root, catalog, limits = {}) {
   const maxFileBytes = limits.maxFileBytes ?? 1_000_000;
   const maxTotalBytes = limits.maxTotalBytes ?? 64_000_000;
 
+  const excerpts = [];
+  const secretRules = catalog.capabilities.find((c) => c.id === 'secrets')?.detect;
   const results = new Map(catalog.capabilities.map((c) => [c.id, newResult(c)]));
   const stats = { filesSeen: 0, filesContentScanned: 0, bytesScanned: 0, truncated: false, manifests: [] };
 
@@ -101,6 +104,11 @@ export async function fingerprintRepo(root, catalog, limits = {}) {
     stats.bytesScanned += text.length;
     stats.filesContentScanned += 1;
 
+    // Classify locally. Secret evidence contains only a location, never a value.
+    const sensitive = sensitiveText(text) || /^(?:\.env|\.npmrc|credentials|id_rsa)|\.(?:pem|key|p12|pfx)$/i.test(name)
+      || secretRules?.files.has(lowerName) || secretRules?.extensions.has(ext) || secretRules?.content.some((re) => re.test(text));
+    if (sensitive && results.has('secrets')) addEvidence(results, 'secrets', 'sensitive-file', rel);
+
     // 3. Dependency signals from manifests.
     if (isManifest(name)) {
       stats.manifests.push(rel);
@@ -121,6 +129,12 @@ export async function fingerprintRepo(root, catalog, limits = {}) {
           const m = re.exec(text);
           if (m) {
             const line = text.slice(0, m.index).split('\n').length;
+            if (limits.reviewCapability === cap.id && cap.id !== 'secrets' && !sensitive
+              && safeLabel(rel) === rel && excerpts.length < MAX_EVIDENCE) {
+              const start = Math.max(1, line - 4);
+              const lines = text.split('\n').slice(start - 1, line + 4);
+              excerpts.push({ path: rel, start, lines: lines.map((l) => l.slice(0, 240)) });
+            }
             addEvidence(results, cap.id, 'content', `${rel}:${line}`, rel);
             break;
           }
@@ -157,23 +171,24 @@ export async function fingerprintRepo(root, catalog, limits = {}) {
       strength,
       evidenceCount: r.count,
       evidence: r.evidence,
-      scopes: [...new Set([...r.paths].map(ownerOf))].sort(),
+      scopes: [...new Set([...r.paths].map(ownerOf).map(safeLabel))].sort(),
     };
   }
 
   return {
     tool: 'security-skill-picker',
     schema: 1,
-    repo: basename(root),
+    repo: safeLabel(basename(root)),
+    ...(limits.reviewCapability ? { excerpts } : {}),
     scannedAt: new Date().toISOString(),
     stats: {
       filesSeen: stats.filesSeen,
       filesContentScanned: stats.filesContentScanned,
       bytesScanned: stats.bytesScanned,
       truncated: stats.truncated,
-      manifests: stats.manifests,
+      manifests: stats.manifests.map(safeLabel),
     },
-    packages: packageRoots.slice().sort(),
+    packages: packageRoots.map(safeLabel).sort(),
     monorepo: packageRoots.length > 1,
     capabilities,
   };
@@ -195,7 +210,7 @@ function addEvidence(results, id, type, detail, path = detail) {
   r.types.add(type);
   if (r.paths.size < 2000) r.paths.add(path.split(sep).join('/'));
   r.count += 1;
-  if (r.evidence.length < MAX_EVIDENCE) r.evidence.push({ type, detail });
+  if (r.evidence.length < MAX_EVIDENCE) r.evidence.push({ type, detail: safeLabel(detail) });
 }
 
 async function walk(root, dir, files, dirs, maxFiles, stats) {

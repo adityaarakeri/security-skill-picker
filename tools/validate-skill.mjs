@@ -16,14 +16,13 @@ if (name !== 'security-skill-picker') errors.push(`name "${name}" must match the
 if (!description) errors.push('description is missing');
 else if (description.length > 1024) errors.push(`description is ${description.length} chars, limit is 1024`);
 if (/[<>]/.test(description ?? '')) errors.push('description must not contain angle brackets');
-for (const ref of ['scripts/fingerprint.mjs', 'scripts/select.mjs', 'scripts/install.mjs', 'scripts/verify-lock.mjs', 'scripts/redact.mjs', 'agents/security-skill-reviewer.md', 'references/capabilities.json', 'references/report-template.md']) {
+for (const ref of ['scripts/fingerprint.mjs', 'scripts/select.mjs', 'scripts/prepare-review.mjs', 'scripts/lib/review.mjs', 'scripts/redact.mjs', 'references/reviewer.md', 'references/capabilities.json', 'references/report-template.md']) {
   if (!existsSync(join(dir, ref))) errors.push(`missing ${ref}`);
 }
 if (md.includes('\u2014')) errors.push('SKILL.md contains an em dash');
-const agent = readFileSync(join(dir, 'agents', 'security-skill-reviewer.md'), 'utf8');
-const tools = agent.match(/^tools:\s*(.+)$/m)?.[1].split(',').map((t) => t.trim()) ?? [];
-const allowed = new Set(['Read', 'Grep', 'Glob']);
-if (tools.length === 0 || tools.some((t) => !allowed.has(t))) errors.push(`reviewer agent must be read-only (Read, Grep, Glob), got: ${tools.join(', ') || 'none'}`);
+for (const obsolete of ['scripts/install.mjs', 'scripts/lib/install.mjs', 'scripts/verify-lock.mjs', 'agents/security-skill-reviewer.md']) {
+  if (existsSync(join(dir, obsolete))) errors.push('Obsolete installer or agent in bundle: ' + obsolete);
+}
 try { loadCatalog(); } catch (e) { errors.push(`catalog: ${e.message}`); }
 if (errors.length) { console.error(errors.map((e) => `- ${e}`).join('\n')); process.exit(1); }
 console.log('Skill looks valid.');

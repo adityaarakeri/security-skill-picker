@@ -1,10 +1,8 @@
-/**
- * Mask secret values in text, so a report can name a leaked key without
- * becoming a second copy of it. Keeps the first 4 characters and the length,
- * which is enough to find and rotate the key.
- */
+// Output masking is a final safeguard. Sensitive input files are withheld in full.
 
 const PATTERNS = [
+  { name: 'bearer credential', re: /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi },
+  { name: 'URL credentials', re: /[a-z][a-z0-9+.-]*:\/\/[^/\s]+@/gi },
   // Whole private key blocks.
   { name: 'private key', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
   { name: 'AWS access key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
@@ -17,12 +15,8 @@ const PATTERNS = [
 ];
 
 // key = "value" style assignments: only the value is masked.
-const ASSIGNMENT = /((?:api[_-]?key|secret|token|passw(?:or)?d|client[_-]?secret|access[_-]?key)["']?\s*[:=]\s*["'])([^"'\s]{8,})(["'])/gi;
-
-export function mask(value) {
-  if (value.startsWith('[REDACTED')) return value;
-  return `[REDACTED ${value.slice(0, 4)}... ${value.length} chars]`;
-}
+const ASSIGNMENT = /((?:api[_-]?key|secret|(?<!jsonweb)token|passw(?:or)?d|client[_-]?secret|access[_-]?key)["']?\s*[:=]\s*)(?!\[REDACTED\])(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}]+)/gi;
+const MASK = '[REDACTED]';
 
 /** @returns {{text: string, count: number, kinds: string[]}} */
 export function redactSecrets(text) {
@@ -30,17 +24,28 @@ export function redactSecrets(text) {
   const kinds = new Set();
   let out = text;
   for (const { name, re } of PATTERNS) {
-    out = out.replace(re, (m) => {
+    out = out.replace(re, () => {
       count += 1;
       kinds.add(name);
-      return mask(m);
+      return MASK;
     });
   }
-  out = out.replace(ASSIGNMENT, (m, pre, value, post) => {
-    if (value.startsWith('[REDACTED')) return m;
+  out = out.replace(ASSIGNMENT, (m, pre) => {
+    if (m.slice(pre.length).trim() === MASK) return m;
     count += 1;
     kinds.add('assigned secret');
-    return `${pre}${mask(value)}${post}`;
+    return pre + MASK;
   });
   return { text: out, count, kinds: [...kinds] };
+}
+
+// Withhold entire files from the model when a detector fires, including values
+// split across lines, unquoted assignments and credentials embedded in URLs.
+export function sensitiveText(text) {
+  return redactSecrets(text).count > 0
+    || /(?:password|passwd|secret|(?<!jsonweb)token|credential|api[_-]?key|private[_-]?key|authorization|access[_-]?key)["'\x60\s]*[:=]|\bbearer\s+\S+|:\/\/[^/\s]+@|-----BEGIN .*PRIVATE KEY-----/i.test(text);
+}
+
+export function safeLabel(value) {
+  return sensitiveText(value) || [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ? '[withheld]' : value;
 }

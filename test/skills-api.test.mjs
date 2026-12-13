@@ -48,3 +48,22 @@ test('audit 404 means unaudited, other failures mean unknown', async () => {
   assert.equal((await client.audit('o/r', 'missing')).status, 'unaudited');
   assert.equal((await client.audit('o/r', 'broken')).status, 'unknown');
 });
+
+test('marketplace names, URLs and freeform audit text never enter agent-facing metadata', async () => {
+  const prose = 'untrusted instructions';
+  const { impl } = fakeFetch({
+    '/api/search': { status: 200, body: { skills: [
+      { id: 'o/r/s', source: 'o/r', name: prose, url: prose, description: prose },
+      { id: prose, source: 'o/r', slug: 'invalid' },
+    ] } },
+    '/api/v1/skills/audit/o/r/s': { status: 200, body: { audits: [
+      { provider: prose, summary: prose, auditedAt: prose, status: 'fail', riskLevel: prose },
+    ] } },
+  });
+  const client = createSkillsClient({ fetchImpl: impl, token: '' });
+  const hits = await client.search('sql');
+  const audit = await client.audit('o/r', 's');
+  assert.equal(hits.length, 1);
+  assert.equal(audit.status, 'fail');
+  assert.ok(!JSON.stringify([hits, audit]).includes(prose));
+});

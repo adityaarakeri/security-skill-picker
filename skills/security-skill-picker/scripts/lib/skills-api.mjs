@@ -10,7 +10,7 @@
  */
 
 const DEFAULT_BASE = 'https://skills.sh';
-const SAFE_TOKEN = /^[A-Za-z0-9._/:@#+-]+$/;
+const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$/;
 
 /**
  * @param {{fetchImpl?: typeof fetch, token?: string, base?: string, timeoutMs?: number}} [opts]
@@ -18,7 +18,7 @@ const SAFE_TOKEN = /^[A-Za-z0-9._/:@#+-]+$/;
 export function createSkillsClient(opts = {}) {
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
   const token = opts.token ?? process.env.VERCEL_OIDC_TOKEN ?? '';
-  const base = (opts.base ?? process.env.SKILLS_API_URL ?? DEFAULT_BASE).replace(/\/+$/, '');
+  const base = (opts.base ?? DEFAULT_BASE).replace(/\/+$/, '');
   const timeoutMs = opts.timeoutMs ?? 10_000;
   let v1Usable = Boolean(token);
   const modesUsed = new Set();
@@ -30,7 +30,7 @@ export function createSkillsClient(opts = {}) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetchImpl(`${base}${path}`, { headers, signal: controller.signal });
+        const res = await fetchImpl(`${base}${path}`, { headers, signal: controller.signal, redirect: 'error' });
         if (res.status === 429 && attempt === 0) {
           const wait = Math.min(Number(res.headers?.get?.('retry-after') ?? 2), 30) * 1000;
           await new Promise((r) => setTimeout(r, wait));
@@ -133,11 +133,10 @@ const RISK_ORDER = ['NONE', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 /** Reduce several partner audits to one verdict: any fail wins, then any warn or medium+ risk. */
 export function summarizeAudits(audits) {
   const cleaned = audits.map((a) => ({
-    provider: String(a.provider ?? 'unknown'),
-    status: String(a.status ?? '').toLowerCase(),
-    riskLevel: a.riskLevel ? String(a.riskLevel).toUpperCase() : null,
-    summary: a.summary ? String(a.summary).slice(0, 300) : '',
-    auditedAt: a.auditedAt ?? null,
+    provider: ['Snyk', 'Socket', 'Gen Agent Trust Hub'].includes(a.provider) ? a.provider : 'other',
+    status: ['pass','warn','fail'].includes(String(a.status).toLowerCase()) ? a.status.toLowerCase() : 'unknown',
+    riskLevel: RISK_ORDER.includes(String(a.riskLevel).toUpperCase()) ? String(a.riskLevel).toUpperCase() : null,
+    auditedAt: Number.isFinite(Date.parse(a.auditedAt)) ? new Date(a.auditedAt).toISOString() : null,
   }));
   const highestRisk = cleaned.reduce((acc, a) => {
     const i = RISK_ORDER.indexOf(a.riskLevel);
@@ -153,7 +152,7 @@ export function summarizeAudits(audits) {
 
 /**
  * Flatten v1 and public search results into one shape.
- * Returns null for entries we can't safely turn into an install command.
+ * Never forward arbitrary names or URLs from search responses.
  */
 export function normalizeSkill(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -162,17 +161,17 @@ export function normalizeSkill(raw) {
   const slug = String(raw.slug ?? (id.includes('/') ? id.split('/').pop() : name));
   const source = String(raw.source ?? '');
   const installSource = String(raw.installUrl ?? source);
-  if (!slug || !source || !SAFE_TOKEN.test(slug) || !SAFE_TOKEN.test(installSource) || !SAFE_TOKEN.test(source)) {
+  if (!slug || !source || !SAFE_TOKEN.test(id || source + '/' + slug) || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(slug) || !SAFE_TOKEN.test(source)) {
     return null;
   }
   return {
     id: id || `${source}/${slug}`,
-    name: name || slug,
+    name: slug,
     slug,
     source,
-    installSource,
-    installs: Number(raw.installs) > 0 ? Number(raw.installs) : 0,
+    installSource: installSource === source ? source : 'unsupported',
+    installs: Number.isSafeInteger(Number(raw.installs)) && Number(raw.installs) > 0 ? Number(raw.installs) : 0,
     isDuplicate: raw.isDuplicate === true,
-    url: String(raw.url ?? `https://skills.sh/${source}/${slug}`),
+    url: `https://skills.sh/${source}/${slug}`,
   };
 }

@@ -6,9 +6,9 @@ export function renderPlanMarkdown(plan) {
   lines.push(`Rule: ${plan.rule}.`);
   if (plan.api?.length) lines.push(`skills.sh access: ${plan.api.join(', ')}.`);
   if (plan.policy?.trustedOwners?.length) lines.push(`Trusted publishers: ${plan.policy.trustedOwners.join(', ')}.`);
-  if (!plan.policy?.fitChecked) lines.push('Preview only. Supply --candidates and --fit before installation.');
+  if (!plan.policy?.fitChecked) lines.push('Preview only. Supply --candidates and --fit for a reviewed plan.');
   lines.push('');
-  lines.push('The installer compares staged files with the reviewed skills.sh snapshot. Partner audit results are separate and do not attest to those exact files.');
+  lines.push('A recommendation does not authorize a review. Use an independently reviewed local copy at the approved commit. Partner verdicts do not authenticate content.');
   lines.push('');
 
   lines.push(`## Skills (${plan.picks.length})`);

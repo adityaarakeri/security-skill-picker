@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // Pick security review skills from skills.sh for a fingerprinted repo.
 //
-// Two stages, so Claude can judge fit before anything is ranked:
+// Two stages, so the agent can judge fit before anything is ranked:
 //   1. node select.mjs --profile .security-review/profile.json --candidates-out .security-review/candidates.json
-//      (Claude reads candidates.json and writes .security-review/fit.json)
+//      (the agent reads candidates.json and writes .security-review/fit.json)
 //   2. node select.mjs --profile .security-review/profile.json --candidates .security-review/candidates.json --fit .security-review/fit.json --out-dir .security-review
 //
 // Options:
 //   --profile <file>       output of fingerprint.mjs (or --repo <dir> to fingerprint first)
 //   --out-dir <dir>        write plan.json and plan.md here (default: print Markdown)
-//   --candidates-out <f>   stage 1: write candidates with descriptions, then stop
+//   --candidates-out <f>   stage 1: write candidate IDs and counts, then stop
 //   --fit <file> --candidates <file>   ordered accept lists and stage 1 output
 //   --max <n> / --min <n>  pick limits (defaults 10 and 0)
 //   --percentile <p>       install-count cut (default 90, i.e. top 10%)

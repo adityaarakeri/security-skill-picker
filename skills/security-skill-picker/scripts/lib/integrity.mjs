@@ -31,8 +31,8 @@ export async function resolveCommit(source, deps = {}) {
   }
 }
 
-/** Read every file in an installed skill folder, following the folder symlink the CLI may create. */
-export async function collectInstalledFiles(dir) {
+/** Compare the reviewed working copy with the committed skill subtree. */
+export async function collectReviewedFiles(dir) {
   const root = await realpath(dir);
   const out = [];
   await walk(root, '', out);
@@ -42,6 +42,7 @@ export async function collectInstalledFiles(dir) {
 async function walk(dir, prefix, out) {
   const entries = await readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
+    if (!prefix && entry.name === '.git') continue;
     if (entry.isDirectory()) {
       await walk(join(dir, entry.name), `${prefix}${entry.name}/`, out);
     } else if (entry.isFile()) {
@@ -64,11 +65,7 @@ function checkedFiles(files) {
   });
 }
 
-function sha256(buf) {
-  return createHash('sha256').update(buf).digest('hex');
-}
-
-/** Stable digest of a set of files, for the lock file. */
+/** Stable digest of a set of files. */
 export function digestFiles(files) {
   const entries = checkedFiles(files)
     .map(({ path, content }) => ({ path: Buffer.from(path), content }))
@@ -82,18 +79,4 @@ export function digestFiles(files) {
     hash.update(content);
   }
   return hash.digest('hex');
-}
-
-/**
- * Compare installed files with the skills.sh snapshot, file by file.
- * Comparing files directly means we don't depend on how skills.sh computes its own hash.
- */
-export function compareWithSnapshot(installed, snapshotFiles) {
-  const hashes = (files) => new Map(checkedFiles(files).map((f) => [f.path, sha256(f.content)]));
-  const want = hashes(snapshotFiles);
-  const have = hashes(installed);
-  const missing = [...want.keys()].filter((p) => !have.has(p));
-  const extra = [...have.keys()].filter((p) => !want.has(p));
-  const changed = [...want.keys()].filter((p) => have.has(p) && have.get(p) !== want.get(p));
-  return { match: missing.length === 0 && extra.length === 0 && changed.length === 0, missing, extra, changed };
 }
