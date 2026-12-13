@@ -147,15 +147,15 @@ footer{margin-top:50px;padding:20px 0 42px;border-top:1px solid var(--border);di
 <div class="meter"><progress max="5" value="0" aria-label="Verification progress"></progress><output>0/5 checked</output></div>
 </nav>
 <main id="top">
-<div class="eyebrow">Claude Code / Operator runbook</div>
+<div class="eyebrow">Security skill picker / Operator runbook</div>
 <h1>Repository security review</h1>
 <p class="lead">Use this when you need to choose security skills for a repository or run an approved review. For recommendations alone, finish at step 4.</p>
 <details><summary>On this page</summary><nav aria-label="Section index"></nav></details>
 <section id="prepare">
 <h2><span>01</span> Check the workspace</h2>
-<p>In Claude Code, ask “Pick security skills for this repository and show me the plan before installing anything.” To run the steps yourself, start Bash in the target repository and keep the same shell open.</p>
-<p>Set <code>S</code> to your trusted picker’s scripts folder. This example uses a user-level installation.</p>
-<figure><figcaption>Bash</figcaption><pre>S=<i>"$HOME/.claude/skills/security-skill-picker/scripts"</i>
+<p>In Codex, Claude Code, OpenCode or Antigravity CLI (agy), ask “Pick security skills for this repository and show me the plan before installing anything.” To run the steps yourself, start Bash in the target repository and keep the same shell open.</p>
+<p>Set <code>S</code> to your trusted picker’s scripts folder. This example uses the shared project directory. For a Claude Code only install, replace <code>.agents</code> with <code>.claude</code>.</p>
+<figure><figcaption>Bash</figcaption><pre>S=<i>"$PWD/.agents/skills/security-skill-picker/scripts"</i>
 R=.security-review
 <b>node</b> <em>--version</em>
 <b>git</b> <em>--version</em>
@@ -201,7 +201,8 @@ R=.security-review
 <section id="install">
 <h2><span>05</span> Stage approved skills</h2>
 <h3 id="agent">Check the reviewer</h3>
-<p>Compare the project agent with the bundled file. If missing, copy the approved definition into the project’s real <code>.claude/agents/</code> directory. Stop for linked paths or an unrelated agent of the same name.</p>
+<p>For Codex, OpenCode and agy, verify that the client enforces an isolated reviewer with the bundled instructions and only file reading, text search and path matching. Shell, network, delegation and write access must be disabled. If you cannot verify this, stop at the plan.</p>
+<p>For Claude Code, compare the project agent with the bundled file. If missing, copy the approved definition into the project’s real <code>.claude/agents/</code> directory. Stop for linked paths or an unrelated agent of the same name.</p>
 <figure><figcaption>Bash · compare definitions</figcaption><pre><b>cmp</b> <i>"$S/../agents/security-skill-reviewer.md"</i> \
   .claude/agents/security-skill-reviewer.md</pre></figure>
 <p>A silent exit 0 confirms matching files. Separately confirm that Claude Code loaded that agent with only <strong>Read, Grep and Glob</strong>. If unavailable, stop. After restarting, rebuild the plan and confirm approval again.</p>
@@ -218,7 +219,7 @@ R=.security-review
 </section>
 <section id="review">
 <h2><span>06</span> Run the review</h2>
-<p>In Claude Code, launch one restricted reviewer for each approved <code>installed</code> or <code>reused</code> result. Give it the capability, evidence paths, package scopes and the matching <code>.security-review/skills/&lt;snapshotDigest&gt;/SKILL.md</code>. Use the pick’s snapshot digest for that path.</p>
+<p>In your client, launch one restricted reviewer for each approved <code>installed</code> or <code>reused</code> result. Give it the capability, evidence paths, package scopes and the matching <code>.security-review/skills/&lt;snapshotDigest&gt;/SKILL.md</code>. Use the pick’s snapshot digest for that path.</p>
 <p>Keep the reviewer inside its package unless a data flow crosses the boundary. Record commands requested by third-party guidance without executing them. Check each lead against actual reachability, attacker control and existing validation.</p>
 <h3 id="report">Write the report</h3>
 <p>Use <code>$S/../references/report-template.md</code> to write <code>.security-review/REPORT.md</code>. Merge duplicate findings and retain attribution. Record confidence gaps, discarded leads and per-skill counts. Mask credentials before writing.</p>
@@ -230,7 +231,7 @@ R=.security-review
 <p>Check each item before sharing the summary. This checklist resets on reload.</p>
 <div id="checks">
 <label><input type="checkbox">Every reviewer used an approved ID, pin and matching snapshot.</label>
-<label><input type="checkbox">The active reviewers had only Read, Grep and Glob.</label>
+<label><input type="checkbox">The active reviewers could only read and search files.</label>
 <label><input type="checkbox">The report lists actual coverage, exclusions and failed installs.</label>
 <label><input type="checkbox">Each confirmed finding has a location, reachable path and impact. Severity totals count each finding once.</label>
 <label><input type="checkbox">Redaction passed and I checked the report manually for secrets.</label>
@@ -245,7 +246,7 @@ R=.security-review
 <li>Stop active reviewers. Keep the plan, install results and report together in a private location if the owner needs a record.</li>
 <li>Inspect the current run’s paths. Remove only newly created copies that the owner no longer needs. Leave reused copies and older project skills in place.</li>
 <li>If this run added the agent, compare it with the bundled definition before removing it. Restore any approved ignore-rule changes only after protecting the remaining artifacts.</li>
-<li>Check the working tree. Restart Claude Code if you removed the agent. Start the next attempt with fresh selection inputs.</li>
+<li>Check the working tree. Restart your client if you removed the agent. Start the next attempt with fresh selection inputs.</li>
 </ol>
 <figure><figcaption>Bash · inspect changes</figcaption><pre><b>git</b> status <em>--short</em>
 <b>git</b> diff <em>--</em> .gitignore .claude/agents/security-skill-reviewer.md</pre></figure>
