@@ -6,7 +6,6 @@ import { loadCatalog } from '../skills/security-skill-picker/scripts/lib/catalog
 import { fingerprintRepo } from '../skills/security-skill-picker/scripts/lib/fingerprint.mjs';
 import { buildPlan, collectCandidates, parseDescription, firstAuditAgeDays } from '../skills/security-skill-picker/scripts/lib/select.mjs';
 import { fixtureClient } from '../skills/security-skill-picker/scripts/lib/fixtures.mjs';
-import { installPicks } from '../skills/security-skill-picker/scripts/lib/install.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repos = join(here, 'fixtures', 'repos');
@@ -20,16 +19,8 @@ async function plan(repo, options = {}, clientOverride) {
   return buildPlan({ profile, catalog, client, resolveCommit: client.resolveCommit, options: { now: NOW, ...options } });
 }
 
-test('fit check: rejected skills are removed before the percentile is computed', async () => {
-  const before = await plan('node-sql-api');
-  assert.equal(before.picks.find((p) => p.capability === 'authn-authz').skill.id, 'example-org/owasp/owasp-review');
-  const after = await plan('node-sql-api', { fit: { reject: { 'example-org/owasp/owasp-review': 'Django only; this is Express' } } });
-  const authn = after.picks.find((p) => p.capability === 'authn-authz');
-  assert.notEqual(authn.skill.id, 'example-org/owasp/owasp-review');
-  // With the 90K outlier gone, the cut is computed among the skills that fit, so the new pick is inside it.
-  assert.equal(authn.ranking.inTopDecile, true);
-  assert.ok(after.fitRejected.some((r) => r.id === 'example-org/owasp/owasp-review' && r.reason.startsWith('Django')));
-  assert.equal(after.policy.fitChecked, true);
+test('a reject-only file cannot authorize selection', async () => {
+  await assert.rejects(plan('node-sql-api', { fit: { reject: {} } }), /fit.accept/);
 });
 
 test('fit check stage 1 lists candidates with descriptions from the snapshot', async () => {
@@ -84,33 +75,37 @@ test('monorepo picks are scoped to the packages that need them', async () => {
   assert.deepEqual(scope('electron'), ['apps/desktop']);
 });
 
-test('verified skills from an earlier run are reused without searching', async () => {
-  const client = await fixtureClient(fixturesPath);
-  const counted = () => {
-    const c = { ...client, searches: 0 };
-    c.search = async (...a) => { c.searches += 1; return client.search(...a); };
-    return c;
-  };
-  const locked = [{ name: 'db-guard', capability: 'sql', id: 'good-org/db/db-guard', source: 'good-org/db', slug: 'db-guard', commit: '1'.repeat(40), path: '.claude/skills/db-guard', status: 'ok' }];
-  const withLock = counted();
-  const p = await plan('node-sql-api', { locked }, withLock);
-  const fresh = counted();
-  await plan('node-sql-api', {}, fresh);
-
-  const sql = p.picks.find((x) => x.capability === 'sql');
-  assert.equal(sql.role, 'locked');
-  assert.equal(sql.install, null);
-  const sqlQueries = catalog.capabilities.find((c) => c.id === 'sql').queries.length;
-  assert.equal(fresh.searches - withLock.searches, sqlQueries, 'the reused capability was not searched');
-
-  const [r] = await installPicks({ picks: [sql], repoRoot: '/nonexistent', client });
-  assert.equal(r.status, 'reused');
+test('repository lock entries never supply a pick', async () => {
+  const locked = [{ name: 'db-guard', capability: 'sql', id: 'fake', source: 'good-org/db', slug: 'db-guard',
+    status: 'ok', verification: 'unverified', commit: null }];
+  const p = await plan('node-sql-api', { locked });
+  assert.ok(p.picks.every((x) => x.role !== 'locked' && x.skill.id !== 'fake'));
 });
 
-test('a reused skill whose audit now fails is dropped and reported', async () => {
-  const locked = [{ name: 'sqli-scanner', capability: 'sql', id: 'bad-org/sqli/sqli-scanner', source: 'bad-org/sqli', slug: 'sqli-scanner', commit: '2'.repeat(40), path: 'x', status: 'ok' }];
-  const p = await plan('node-sql-api', { locked, lockProblems: [{ name: 'other', capability: 'ci-cd', status: 'changed' }] });
-  assert.notEqual(p.picks.find((x) => x.capability === 'sql').role, 'locked');
-  assert.ok(p.lockIssues.some((l) => l.name === 'sqli-scanner' && /audit now fails/.test(l.issue)));
-  assert.ok(p.lockIssues.some((l) => l.name === 'other' && /changed/.test(l.issue)));
+test('fit decisions are scoped, ordered and limited to the twelve shown, without searching twice', async () => {
+  const profile = { repo: 'example', capabilities: { sql: { present: true }, api: { present: true } } };
+  const catalog = { capabilities: ['sql', 'api'].map((id) => ({ id, queries: [id] })) };
+  const pool = Array.from({ length: 13 }, (_, i) => ({ source: 'org/repo', slug: 's' + i, id: 's' + i, installs: 100 - i }));
+  let reads = 0;
+  const client = {
+    search: async () => pool,
+    snapshot: async () => {
+      reads++;
+      return { files: [{ path: 'SKILL.md', contents: '---\ndescription: Review\n---' }] };
+    },
+    audit: async () => ({ status: 'pass' }),
+  };
+  const candidates = await collectCandidates({ profile, catalog, client });
+  assert.equal(reads, 12);
+  client.search = async () => assert.fail('unexpected search');
+  const build = (accept) => buildPlan({ profile, catalog, client, resolveCommit: async () => 'a'.repeat(40),
+    options: { candidates, fit: { accept } } });
+  assert.equal((await build({ sql: [] })).picks.length, 0);
+  await assert.rejects(build({ sql: ['s12'] }), /unseen/);
+  const reviewed = await build({ sql: ['s11', 's0'], api: ['s0'] });
+  assert.deepEqual(reviewed.picks.map((p) => p.skill.id), ['s11', 's0']);
+  assert.equal(reviewed.policy.fitChecked, true);
+  assert.ok(reviewed.picks.every((p) => p.snapshotDigest.length === 64));
+  candidates.capabilities[0].candidates[0].description = null;
+  assert.equal((await build({ sql: ['s0'] })).picks.length, 0);
 });

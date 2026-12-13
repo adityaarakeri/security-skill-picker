@@ -92,7 +92,7 @@ export function createSkillsClient(opts = {}) {
   }
 
   /**
-   * The files skills.sh holds for a skill, which is what its partners audited.
+   * The files skills.sh holds for a skill at lookup time.
    * Tries the v1 detail endpoint, then the download endpoint the `skills` CLI uses.
    * @returns {Promise<{files: {path: string, contents: string}[], hash: string|null, via: string}|null>}
    */
@@ -146,6 +146,7 @@ export function summarizeAudits(audits) {
   let status = 'unaudited';
   if (cleaned.length > 0) status = 'pass';
   if (cleaned.some((a) => a.status === 'warn') || RISK_ORDER.indexOf(highestRisk) >= 2) status = 'warn';
+  if (cleaned.some((a) => !['pass', 'warn', 'fail'].includes(a.status))) status = 'unknown';
   if (cleaned.some((a) => a.status === 'fail')) status = 'fail';
   return { status, highestRisk, audits: cleaned };
 }

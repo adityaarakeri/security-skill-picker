@@ -2,63 +2,61 @@
 // Install approved picks from plan.json: staged, pinned, checked against the skills.sh snapshot.
 //
 // Usage:
-//   node install.mjs --plan .security-review/plan.json [--only <skill id>]... [--repo .]
+//   node install.mjs --plan .security-review/plan.json --sha256 <digest> [--only <skill id>]... [--repo .]
 //
 // Options:
 //   --only <id>          install just these picks (repeatable); default is every pick
-//   --allow-unverified   install even if the skills.sh snapshot can't be fetched
-//   --allow-unpinned     install picks that have no commit pin
-//   --fixtures <file>    offline snapshots for tests
 //
 // Exit codes: 0 all installed, 1 something was refused or failed, 2 bad arguments.
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { writeOutput } from './lib/output.mjs';
 import { parseArgs } from 'node:util';
 import { createSkillsClient } from './lib/skills-api.mjs';
-import { fixtureClient } from './lib/fixtures.mjs';
 import { installPicks, writeLock } from './lib/install.mjs';
 
 const { values } = parseArgs({
   options: {
+    sha256: { type: 'string' },
     plan: { type: 'string', default: '.security-review/plan.json' },
     repo: { type: 'string', default: '.' },
     only: { type: 'string', multiple: true, default: [] },
-    'allow-unverified': { type: 'boolean', default: false },
-    'allow-unpinned': { type: 'boolean', default: false },
-    fixtures: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
 });
 
 if (values.help) {
-  console.log('Usage: node install.mjs --plan .security-review/plan.json [--only id]... [--repo .] [--allow-unverified] [--allow-unpinned]');
+  console.log('Usage: node install.mjs --plan plan.json --sha256 <approved plan digest> [--only id]...');
   process.exit(0);
 }
 
 const repoRoot = resolve(values.repo);
-const plan = JSON.parse(await readFile(values.plan, 'utf8'));
+const raw = await readFile(values.plan);
+if (createHash('sha256').update(raw).digest('hex') !== values.sha256) throw new Error('Missing or changed approved plan digest');
+const plan = JSON.parse(raw);
+if (!plan.policy?.fitChecked || plan.api?.includes('fixtures')) throw new Error('Cannot install a preview or fixture plan');
 let picks = plan.picks ?? [];
 if (values.only.length) {
   const wanted = new Set(values.only);
-  const unknown = values.only.filter((id) => !picks.some((p) => p.skill.id === id || p.skill.slug === id));
+  const unknown = values.only.filter((id) => !picks.some((p) => p.skill.id === id));
   if (unknown.length) {
     console.error(`Not in the plan: ${unknown.join(', ')}`);
     process.exit(2);
   }
-  picks = picks.filter((p) => wanted.has(p.skill.id) || wanted.has(p.skill.slug));
+  picks = picks.filter((p) => wanted.has(p.skill.id));
 }
 
-const client = values.fixtures ? await fixtureClient(values.fixtures) : createSkillsClient();
+const client = createSkillsClient();
 const results = await installPicks({
   picks,
   repoRoot,
   client,
-  allowUnverified: values['allow-unverified'],
-  allowUnpinned: values['allow-unpinned'],
+  minAuditAgeDays: plan.policy.minAuditAgeDays,
 });
 const lockFile = await writeLock(repoRoot, results);
-await writeFile(join(repoRoot, '.security-review', 'install.json'), `${JSON.stringify(results, null, 2)}\n`);
+await writeOutput(join(repoRoot, '.security-review', 'install.json'), `${JSON.stringify(results, null, 2)}\n`);
 
 for (const r of results) {
   let line;

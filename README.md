@@ -5,13 +5,13 @@
 [![CI](https://github.com/adityaarakeri/security-skill-picker/actions/workflows/ci.yml/badge.svg)](https://github.com/adityaarakeri/security-skill-picker/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Fingerprint a repo, install only fitting audited security skills, review read-only.**
+**Choose security reviewers for your stack and run them with read-only tools.**
 
-[Quickstart](#quickstart) · [How it works](#how-it-works) · [Scripts](#scripts) · [Development](#development) · [Limitations](#limitations)
+[Quickstart](#quickstart) · [Runbook](docs/runbook.html) · [How it works](#how-it-works) · [Scripts](#scripts) · [Development](#development) · [Limitations](#limitations)
 
 </div>
 
-Search [skills.sh](https://skills.sh) for "security" and you get hundreds of results, most irrelevant to your stack, and every one is someone else's instructions running with your agent's permissions. This Claude Code skill scans the repo first, installs only audited skills that fit what is actually there, verifies them against the audited copy, and reviews read-only. A repo with no SQL never gets a SQL injection skill.
+This Claude Code skill identifies repository capabilities, searches [skills.sh](https://skills.sh) and presents a review plan. Ask for recommendations alone to stop there. For an audit, approve the reviewers before the installer stages their files and checks them against the snapshot used for selection.
 
 ## Quickstart
 
@@ -19,12 +19,22 @@ Search [skills.sh](https://skills.sh) for "security" and you get hundreds of res
 npx skills add adityaarakeri/security-skill-picker --skill security-skill-picker --agent claude-code
 ```
 
-Then ask Claude: *"run a security review of this repo."*
+Open Claude Code at the root of the repository you want to review. Pick the stopping point that suits you.
+
+- **Recommendations only** · “Which security skills fit this repository? Stop at the plan.”
+- **Review** · “Run a security review of this repository. Show me the plan before installing reviewers.”
+
+Open [docs/runbook.html](docs/runbook.html) locally in a browser for the full procedure, verification checklist and recovery steps. The runbook works offline. Live discovery and installation need network access.
 
 Or download `security-skill-picker.skill` from a release (or build it, see [Development](#development)) and unzip it into `.claude/skills/` (this project) or `~/.claude/skills/` (every project).
 
-> [!NOTE]
-> Node 20.11+ for the scripts; the `skills` CLI they call (pinned to 1.10.1, override with `SKILLS_CLI_VERSION`) needs Node 22.20+. Also needs `git` and network access to skills.sh and GitHub. Optional: `VERCEL_OIDC_TOKEN` selects the documented skills.sh v1 search and detail APIs; without it the skill uses the public endpoints the `skills` CLI itself uses.
+### Before a live run
+
+- Use Node 20.11+ for the scripts and Node 22.20+ with npm and `npx` for installation. Git resolves commit pins. The installer defaults to `skills@1.10.1`. Only set `SKILLS_CLI_VERSION` to a version you trust.
+- Fingerprinting runs locally. Planning sends catalog search terms and skill identifiers to skills.sh and looks up commits on GitHub. Installation also needs access to the npm registry or a populated cache. The picker scripts do not upload repository source. Claude Code has its own data handling settings.
+- The optional `VERCEL_OIDC_TOKEN` enables authenticated API requests. Keep `SKILLS_API_URL` unset unless you control the endpoint. The client can send the bearer token there.
+- Check `git check-ignore -q .security-review/REPORT.md` before starting. Keep the entire output directory private and out of commits. Confirm it is absent or a real directory. A fresh run can replace earlier reports and plans, so save any records you need first.
+- For an audit, separately approve the bundled [reviewer definition](skills/security-skill-picker/agents/security-skill-reviewer.md) in `.claude/agents/security-skill-reviewer.md`. Check the active agent matches that file and has only Read, Grep and Glob. If a restart is needed, regenerate the plan and confirm it again.
 
 Output of the offline demo (fixture repo and canned skills.sh data, abridged):
 
@@ -42,67 +52,95 @@ $ npm run demo
 
 ## How it works
 
-Think triage nurse: check the patient first, send them only to the specialists that apply, and check each specialist's credentials at the door.
+1. **Fingerprint the repository.** A local script records dependencies, files and code patterns with package scopes. Claude checks weak signals and missed capabilities.
+2. **Review a shortlist.** The picker fetches up to 12 popular candidates per capability and shares description lookups across capabilities. Claude ranks candidates by stack fit and review procedures. Missing descriptions and omitted IDs are excluded.
+3. **Build the plan.** The planner uses the saved shortlist. It considers accepted IDs in preference order, checks partner verdicts and resolves GitHub commits. The default is one pick per capability, up to ten, with higher priorities first. A skill can only be picked once.
+4. **Approve the work.** Review the scope, warnings and gaps. Keep the SHA-256 printed during planning. Recommendation-only requests end here.
+5. **Check the files.** The installer checks the plan digest, partner status and snapshot again. It runs the pinned CLI only in a temporary project. The staged files must match the reviewed snapshot. Checked files live in `.security-review/skills/<digest>/`, outside Claude’s automatically loaded skills. Existing copies undergo the same checks every time. The lock records the current run and cannot authorize reuse.
+6. **Review and verify.** The bundled reviewer must have only Read, Grep and Glob. Claude checks findings against the code and records confirmed findings, rejected leads and coverage gaps in `.security-review/REPORT.md`.
 
-1. **Fingerprint.** A plain Node script walks the repo and records what is there: dependencies from manifests (npm, Python, Go, Rust, Ruby, PHP, Java, .NET, Elixir, Swift, Dart), telling files and paths (`Dockerfile`, `*.tf`, `*.c`, `.github/workflows`, `.claude/settings.json`), and a few code patterns (raw SQL strings, `child_process`, `unsafe` blocks, webhook signature checks). No model is involved, so results are identical every run, and every finding carries evidence such as `pg (package.json)` or `src/db.js:4`. In a monorepo each finding is tied to its package.
-2. **Search.** For each capability the repo has (27 in the catalog: SQL, auth, APIs, SSRF, GraphQL, payments and webhooks, LLM agents and MCP, agent config, memory-unsafe code, Electron, IaC, CI/CD, containers, and more), search skills.sh with a few targeted queries. A capability with a verified skill from an earlier run reuses it and skips the search.
-3. **Judge fit, then rank.** Claude reads the most installed candidates' descriptions and rejects those that do not fit this stack. Among the survivors, keep the top 10% by install count. Skills from your trusted publishers (and skills.sh's curated first-party publishers) also make the cut from the top 25% and go first.
-4. **Trust gate.** skills.sh's three partners (Gen, Socket, Snyk) audit published skills. A pick passes only if no partner failed it, at least one audited it, and it lives in a GitHub repo that can be pinned to an exact commit.
-5. **Spot-check.** Any pick with a missing or vague description gets its full listing read before you are asked.
-6. **You approve.** You see the plan with evidence, pinned commits, blocked skills and reasons, before anything is installed.
-7. **Verified install.** Each skill is installed into a throwaway folder at the pinned commit and compared, file by file, with the skills.sh snapshot that was audited. Only a match goes into your repo, recorded in a lock file so later runs can detect changes.
-8. **Read-only review.** Each skill is applied by a subagent that can only read and search files: no shell, no network, no writes. If a skill wants a scanner run, the subagent lists the command and you decide.
-9. **Verify and report.** Claude tries to disprove every finding, writes `.security-review/REPORT.md`, and masks secret values in it.
+The snapshot check detects changes between selection and installation. A partner verdict applies to the skill listing. The picker cannot prove that a partner examined those exact bytes.
 
-<details>
-<summary><strong>Why fit before ranking, and why pin and compare files?</strong></summary>
+### Upgrading
 
-Ranking first and checking fit second is hiring by follower count: one hugely popular off-topic skill sets the cut line so high that qualified niche skills fall below it. So the top 10% (90th percentile, nearest-rank, computed per capability after fit rejection; with fewer than 10 results that is the single most installed skill) is computed only among skills that fit. Trusted publishers enter from the top 25% and sort first, because an install count can be gamed but a publisher identity is harder to fake. Picks take one skill per capability, most important first (secrets, dependencies, auth, LLM/agents, SQL, APIs, native code, agent config rank highest), aiming for 5 to 10 skills total: past 10, lower priorities are listed as not covered; under 5, runner-ups top up the most important capabilities; a skill that would win two capabilities goes to the higher priority one. Forks skills.sh marks as duplicates are ignored.
-
-Pinning fixes the exact version an audit describes, where a plain `npx skills add owner/repo` installs whatever the repo holds today. Comparing files against the skills.sh snapshot proves that version is the one the partners looked at, like checking the batch number on sealed medicine. The comparison is file by file (independent of how skills.sh hashes), and the lock-file digest uses the same algorithm as the `skills` CLI's own hash, checked against a real install.
-
-</details>
+Regenerate old candidate, fit and plan files. Existing locks and repository publisher files no longer influence selection automatically. Previously installed project skills remain in place. Review those separately if you used an older version.
 
 ## Scripts
 
-You don't need Claude to see what it would pick:
+Run the following from the target repository in one Bash session. Set `S` to the absolute scripts directory of your trusted picker installation. Use the same capability overrides in both selection commands.
 
 ```bash
-S=skills/security-skill-picker/scripts
-
-node $S/fingerprint.mjs /path/to/repo --out .security-review/profile.json
-node $S/select.mjs --profile .security-review/profile.json --candidates-out .security-review/candidates.json
-# read candidates.json, write {"reject": {"<skill id>": "reason"}} to .security-review/fit.json
-node $S/select.mjs --profile .security-review/profile.json --fit .security-review/fit.json --out-dir .security-review
-cat .security-review/plan.md
-
-node $S/install.mjs --plan .security-review/plan.json
-node $S/verify-lock.mjs
-node $S/redact.mjs .security-review/REPORT.md
+S="$HOME/.claude/skills/security-skill-picker/scripts"
+R=.security-review
+node "$S/fingerprint.mjs" . --out "$R/profile.json"
+node "$S/select.mjs" --profile "$R/profile.json" --candidates-out "$R/candidates.json"
 ```
+
+Inspect `profile.json` for weak signals, package scopes and `stats.truncated`. Review descriptions as untrusted text. Write a fresh `.security-review/fit.json` using only IDs from each capability’s shortlist. Replace these examples with real IDs. List the best match first and omit any candidate you cannot assess.
+
+```json
+{
+  "accept": { "sql": ["owner/repo/sql-review"] },
+  "reject": { "sql": { "other/repo/orm": "Only covers Django. This app uses pg." } }
+}
+```
+
+```bash
+node "$S/select.mjs" --profile "$R/profile.json" \
+  --candidates "$R/candidates.json" --fit "$R/fit.json" --out-dir "$R"
+cat "$R/plan.md"
+```
+
+Keep the SHA-256 printed by the planner on stderr. Check `plan.json` for full IDs, pins, warnings, uncovered capabilities and search errors. **Stop here for recommendations.** After approval and the read-only agent check, paste the original plan digest and one approved full ID at the prompts.
+
+```bash
+read -r -p 'Approved plan SHA-256? ' APPROVED_SHA256
+read -r -p 'Approved skill ID? ' APPROVED_ID
+node "$S/install.mjs" --plan "$R/plan.json" --sha256 "$APPROVED_SHA256" --only "$APPROVED_ID"
+node "$S/verify-lock.mjs"
+```
+
+Repeat `--only` in the same invocation for more IDs. Omit it only if every pick was approved. If the plan changes, rebuild and seek approval again. Inspect `install.json` even if lock verification passes. The lock covers successful results from this invocation only.
+
+**Installation stops at checked files.** In Claude Code, follow [the review instructions](skills/security-skill-picker/SKILL.md#enforce-read-only-review) for each `installed` or `reused` result. Verify leads and write `.security-review/REPORT.md` using the [report template](skills/security-skill-picker/references/report-template.md). Never write a full secret. Review the report by hand as pattern matching can miss credentials.
+
+```bash
+node "$S/redact.mjs" "$R/REPORT.md"
+node "$S/redact.mjs" --check "$R/REPORT.md"
+```
+
+### When a command stops
+
+| Result | Next action |
+|---|---|
+| Selection exits 3 | Search errors left no candidates or picks. Check connectivity and retry. Partial errors can also appear on success. |
+| Installation exits 1 | Inspect refusals and failures. A changed digest, audit or snapshot needs a fresh plan. An early failure can leave old output files in place. |
+| Lock verification exits 1 or 2 | Check for changed or missing files (1) or an unreadable lock (2). Rebuild from a fresh selection before using affected files. |
+| Redaction check exits 1 | Inspect the report privately, mask remaining matches and check again. |
 
 <details>
 <summary><strong><code>select.mjs</code> options</strong></summary>
 
 | Option | What it does |
 |---|---|
-| `--repo <dir>` | Fingerprint and plan in one step |
+| `--repo <dir>` / `--profile <file>` | Fingerprint a directory or read a saved profile. Without fit inputs, a plan is a preview. |
+| `--catalog <file>` | Use the same trusted capability catalog for fingerprinting and selection |
+| `--out-dir <dir>` | Write plan.json and plan.md and print the digest. Otherwise print Markdown only. |
 | `--candidates-out <file>` | Stage 1: write candidates with descriptions for the fit check, then stop |
-| `--fit <file>` | Stage 2: drop the skills listed in `{"reject": {...}}` before ranking |
-| `--trust <owner>` | Treat a publisher as trusted. Repeatable. Also read from `.security-review/trusted-publishers.json` (`{"owners": [...]}`) |
+| `--fit <file>` | Read ordered accept lists alongside `--candidates <file>` |
+| `--trust <owner>` | Treat a publisher as trusted. Repeatable. Alternatively pass an explicit `--trusted-file <file>` (`{"owners": [...]}`) |
 | `--ignore-curated` | Don't treat skills.sh's curated publishers as trusted |
 | `--min-audit-age <days>` | Block skills first audited fewer than this many days ago. Off by default; under 14 days gets a note |
-| `--refresh` | Ignore `skills.lock.json` and pick everything again |
-| `--max <n>` / `--min <n>` | Pick limits (defaults 10 and 5) |
-| `--percentile <p>` | Change the cut (default 90) |
+| `--max <n>` / `--min <n>` | Pick limits (defaults 10 and 0) |
+| `--percentile <p>` | Set the preview popularity threshold (default 90) |
 | `--exclude <id>` | Skip a skill, for example one Claude found off topic. Repeatable |
 | `--force <capability>` | Review a capability the scanner missed. Repeatable |
 | `--skip <capability>` | Ignore a capability. Repeatable |
-| `--allow-unaudited` | Let unaudited skills through. Off by default |
-| `--allow-unpinned` | Don't require a commit pin. Off by default |
+| `--allow-unaudited` | Preview unaudited skills. Installation still requires a partner verdict |
+| `--allow-unpinned` | Preview unpinned skills. Installation still requires a pin |
 | `--fixtures <file>` | Offline mode with canned skills.sh responses |
 
-`install.mjs` takes `--only <id>` (repeatable) to install a subset, plus `--allow-unverified` and `--allow-unpinned`, both off by default. Capability ids live in `skills/security-skill-picker/references/capabilities.json`.
+Publisher preferences influence preview ranking. Explicit fit order controls reviewed picks. The installer rejects previews, fixture plans, missing snapshots and changed plans. Capability ids live in `skills/security-skill-picker/references/capabilities.json`.
 
 </details>
 
@@ -111,14 +149,14 @@ node $S/redact.mjs .security-review/REPORT.md
 ```bash
 git clone https://github.com/adityaarakeri/security-skill-picker.git
 cd security-skill-picker
-npm install
+npm ci
 npm test          # fixture repos, a fake skills.sh, a fake skills CLI
 npm run lint
-npm run demo      # full plan for a fixture repo, offline
+npm run demo      # preview for a fixture repo, offline
 npm run build     # validates the skill and writes dist/security-skill-picker.skill
 ```
 
-The scripts have no runtime dependencies; ESLint is the only dev dependency. `npm run build` also checks that the reviewer agent is still read-only, so a change that gives it Bash or Write fails the build. To try your working copy in a real project without publishing, symlink it:
+The scripts use Node built-ins. Development dependencies support linting. Packaging requires `zip`. `npm run build` also checks that the reviewer agent is still read-only, so a change that gives it Bash or Write fails the build. To try your working copy in a real project without publishing, symlink it:
 
 ```bash
 ln -s "$PWD/skills/security-skill-picker" /path/to/project/.claude/skills/security-skill-picker
@@ -144,6 +182,7 @@ test/
                                    Terraform only, LLM agent with hooks, C + unsafe Rust,
                                    a .NET + Next.js + Electron monorepo)
   fixtures/skills-sh.json          invented search, audit and snapshot data
+docs/runbook.html                  standalone operator guide (outside the skill archive)
 tools/                             validate and package the skill
 ```
 
@@ -151,18 +190,27 @@ To add a capability, add an entry to `capabilities.json` with an `id`, `label`, 
 
 </details>
 
+## Live integration check
+
+On 2026-12-13, a temporary repository with only the baseline secrets capability returned 12 candidates through public search. All 12 had descriptions and snapshot digests. The reviewed plan selected [OWASP secrets-scan](https://skills.sh/owasp/secure-agent-playbook/secrets-scan) at [commit 65d4efd2cd0b](https://github.com/owasp/secure-agent-playbook/commit/65d4efd2cd0b081d52101e9708792b944e4ddebb). Gen Agent Trust Hub, Socket and Snyk each returned a passing verdict.
+
+With Node 26.13.1 and `skills@1.10.1`, the staged files matched the public download. A second install reported `reused`. Lock verification passed both times and detected a deliberate edit in a separate copy.
+
+A second plan blocked two candidates with failed audits. It accepted [secrets-audit](https://github.com/briiirussell/cybersecurity-skills/commit/b19875422c1388db8c14d91ba7c1f8343e98c48b) with a medium warning. All ten files, including nine nested files, matched the snapshot and passed lock verification.
+
+The curated publisher endpoint returned HTTP 401 without a Vercel OIDC token. The picker continued with an empty curated list. Authenticated requests remain unverified.
+
 ## Limitations
 
-- **The snapshot comparison hasn't run against the live site yet.** It was built and tested against the `skills` CLI's source and offline fixtures, and the pinned install was tested end to end with the real CLI. Network limits blocked the skills.sh API itself. If the snapshot can't be fetched, the install is refused, so a failure here makes the tool stricter, not looser.
-- **The read-only limit needs a fresh session.** Claude Code usually loads new agent files when a session starts. In the first session, the skill says so and falls back to a general subagent told to use only read tools, which is an instruction, not an enforced limit.
+- **Test coverage.** Automated tests use fixture APIs and a simulated installer. The live check above covered two skills through installation. It did not run third-party review instructions or compare findings with an unaided review.
+- **Read-only review requires the bundled agent.** If the active session cannot enforce the tool restrictions, review stops. Restarting may be necessary after agent installation.
 - **Audits are automated.** They catch known bad patterns, not everything. They also flag risky but legitimate behavior, so "fail" doesn't always mean malicious. The gate treats it as blocking anyway.
-- **Install count measures popularity, not quality**, and it can be gamed. The fit check, trusted publishers and the trust gate help. Tracking which skills actually find real issues would be a better ranking signal.
-- **The fit check reads short descriptions.** Some skills have none, and a description can oversell. Claude spot-checks unclear picks before approval, and reads each skill in full at review time.
+- **Shortlisting favors popular skills.** The initial twelve may exclude a useful niche reviewer. Descriptions can oversell coverage. The report records confirmed and discarded findings per skill to support evaluation.
 - **"Age" is approximate.** skills.sh doesn't publish when a skill was created, so the age check uses the oldest audit date it can see.
 - **Monorepo scoping uses manifests.** A package without a manifest folds into its parent.
-- **The scanner reads manifests and a handful of patterns.** It can miss things, such as a database reached only through an env var. That's what `--force` and Claude's review of the profile are for.
+- **Scan limits.** The default walk caps the file list at 50,000 and uses a 64 MB content budget. Files over 1 MB are skipped for content even when `stats.truncated` is false. Generated directories and installed skill folders are excluded. It can miss things, such as a database reached only through an env var. That's what `--force` and Claude's review of the profile are for.
 - **skills.sh's public endpoints aren't formally documented.** Their response shapes here come from the `skills` CLI source (v1.10.1). Set `VERCEL_OIDC_TOKEN` to use the documented v1 API.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

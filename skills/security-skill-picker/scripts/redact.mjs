@@ -3,7 +3,8 @@
 // Usage: node redact.mjs <file>... [--check]
 //   --check  don't change anything, exit 1 if a file contains secrets
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { writeOutput } from './lib/output.mjs';
 import { parseArgs } from 'node:util';
 import { redactSecrets } from './lib/redact.mjs';
 
@@ -23,7 +24,7 @@ for (const file of positionals) {
   } else if (values.check) {
     console.log(`secrets   ${file}: ${count} (${kinds.join(', ')})`);
   } else {
-    await writeFile(file, out);
+    await writeOutput(file, out);
     console.log(`redacted  ${file}: ${count} (${kinds.join(', ')})`);
   }
 }

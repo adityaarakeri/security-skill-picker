@@ -50,9 +50,11 @@ What was skipped, and why:
 
 ## Skills used
 
-| Skill | Pinned commit | Verified against skills.sh snapshot | Audit |
-|---|---|---|---|
-| {name} | {first 12 chars} | {yes / no} | {pass / warn} |
+| Skill | Pinned commit | Snapshot match | Partner verdict | Confirmed | Discarded |
+|---|---|---|---|---|---|
+| {name} | {first 12 chars} | {yes / no} | {pass / warn} | {count} | {count} |
+
+Partner verdicts are separate from snapshot checks. Shared findings count once in the summary.
 
 ## Issues with the skills themselves
 

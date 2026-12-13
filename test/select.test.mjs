@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { loadCatalog } from '../skills/security-skill-picker/scripts/lib/catalog.mjs';
 import { fingerprintRepo } from '../skills/security-skill-picker/scripts/lib/fingerprint.mjs';
-import { buildPlan, percentileThreshold, installCommand } from '../skills/security-skill-picker/scripts/lib/select.mjs';
+import { buildPlan, percentileThreshold } from '../skills/security-skill-picker/scripts/lib/select.mjs';
 import { normalizeSkill, summarizeAudits } from '../skills/security-skill-picker/scripts/lib/skills-api.mjs';
 import { fixtureClient } from '../skills/security-skill-picker/scripts/lib/fixtures.mjs';
 
@@ -81,12 +81,12 @@ test('--exclude moves the next skill up', async () => {
 test('entries with shell metacharacters are dropped', () => {
   assert.equal(normalizeSkill({ id: 'a/b;rm/c', name: 'c', source: 'a/b;rm', installs: 5 }), null);
   const ok = normalizeSkill({ id: 'a/b/c', name: 'c', source: 'a/b', installs: 5 });
-  assert.equal(installCommand(ok), "npx skills add 'a/b' --skill 'c' --agent claude-code -y");
-  assert.equal(installCommand(ok, 'abc123'), "npx skills add 'a/b@abc123' --skill 'c' --agent claude-code -y");
+  assert.equal(ok.slug, 'c');
 });
 
 test('audit summary: fail beats warn, medium risk counts as warn', () => {
   assert.equal(summarizeAudits([]).status, 'unaudited');
+  assert.equal(summarizeAudits([{ status: 'pending' }]).status, 'unknown');
   assert.equal(summarizeAudits([{ status: 'pass', riskLevel: 'LOW' }]).status, 'pass');
   assert.equal(summarizeAudits([{ status: 'pass', riskLevel: 'MEDIUM' }]).status, 'warn');
   assert.equal(summarizeAudits([{ status: 'warn' }, { status: 'fail' }]).status, 'fail');
@@ -105,7 +105,8 @@ test('skills that cannot be pinned to a commit are blocked', async () => {
   assert.ok(plan.blockedByAudit.some((b) => b.id === 'example.com/docker-hardening' && /pinned/.test(b.reason)));
   for (const p of plan.picks) {
     assert.match(p.pin.commit, /^[0-9a-f]{40}$/);
-    assert.ok(p.install.includes(`@${p.pin.commit}`));
+    assert.equal(p.pin.ref, p.skill.source + '@' + p.pin.commit);
+    assert.equal(p.install, undefined);
   }
 });
 

@@ -6,17 +6,10 @@ export function renderPlanMarkdown(plan) {
   lines.push(`Rule: ${plan.rule}.`);
   if (plan.api?.length) lines.push(`skills.sh access: ${plan.api.join(', ')}.`);
   if (plan.policy?.trustedOwners?.length) lines.push(`Trusted publishers: ${plan.policy.trustedOwners.join(', ')}.`);
-  if (!plan.policy?.fitChecked) lines.push('Fit check: not run before ranking. Check each pick\'s description before installing.');
+  if (!plan.policy?.fitChecked) lines.push('Preview only. Supply --candidates and --fit before installation.');
   lines.push('');
-  lines.push('Install with `install.mjs`, not by pasting commands: it stages each skill, checks its files match what skills.sh audited, and only then installs it.');
+  lines.push('The installer compares staged files with the reviewed skills.sh snapshot. Partner audit results are separate and do not attest to those exact files.');
   lines.push('');
-
-  if (plan.lockIssues?.length) {
-    lines.push('## Problems with skills from an earlier run');
-    lines.push('');
-    for (const l of plan.lockIssues) lines.push(`- **${l.name}** (${l.capability}): ${l.issue}`);
-    lines.push('');
-  }
 
   lines.push(`## Skills (${plan.picks.length})`);
   lines.push('');
@@ -29,7 +22,7 @@ export function renderPlanMarkdown(plan) {
     plan.picks.forEach((p, i) => {
       const why = p.detection.evidence.slice(0, 2).map((e) => `${e.type}: \`${e.detail}\``).join('<br>') || p.detection.strength;
       const audit = p.audit.highestRisk ? `${p.audit.status} (${p.audit.highestRisk})` : p.audit.status;
-      const role = p.role === 'runner-up' ? ' (runner-up)' : p.role === 'locked' ? ' (reused)' : '';
+      const role = p.role === 'runner-up' ? ' (runner-up)' : '';
       const pin = p.pin ? `<br>pinned \`${p.pin.commit.slice(0, 12)}\`` : '<br>**not pinned**';
       const trusted = p.skill.trustedPublisher ? ' (trusted publisher)' : '';
       const installs = p.skill.installs === null ? 'n/a' : fmt(p.skill.installs);
@@ -46,7 +39,7 @@ export function renderPlanMarkdown(plan) {
   lines.push('');
 
   if (plan.fitRejected?.length) {
-    lines.push('## Judged off topic before ranking');
+    lines.push('## Excluded during fit review');
     lines.push('');
     for (const r of plan.fitRejected) lines.push(`- \`${r.id}\` (${r.capability}, ${fmt(r.installs)} installs): ${r.reason}`);
     lines.push('');

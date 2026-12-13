@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repository review runbook · security-skill-picker</title>
+<script>
+(function(){
+  let saved
+  try { saved = localStorage.getItem('ssp-theme') } catch {}
+  document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+})()
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#FCFBF7;--surface:#F3F1E9;--surface-2:#EAE7DC;--border:#DAD6C7;--text:#1A1917;--muted:#6B6659;--accent:#8A5B00;--accent-soft:#F5E9CE;
+  --code-bg:#21201C;--code-text:#EDEAE2;--code-border:#38362E;
+  --tk-cmd:#E0A93B;--tk-str:#B8C98A;--tk-com:#7C776B;--tk-flag:#D98E3B;
+  --note:#4A6B8A;--note-bg:#E9EEF2;--tip:#57794C;--tip-bg:#EBF0E2;--warn:#9A6620;--warn-bg:#F6EDDB;
+  --mono:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;
+  --bar:65px
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121210;--surface:#191917;--surface-2:#20201D;--border:#2C2C27;--text:#E6E4DC;--muted:#96938A;--accent:#E0A93B;--accent-soft:#2E2616;
+  --code-bg:#131311;--code-text:#E4E0D6;--code-border:#26251F;
+  --note:#8FAEC9;--note-bg:#232A31;--tip:#98BA8A;--tip-bg:#242B1F;--warn:#D9A85C;--warn-bg:#322A1C
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.66 system-ui,sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:4px}
+button,input,summary{font:inherit;color:inherit}
+button,summary,label{cursor:pointer}
+button,nav a,summary,label,footer a{display:flex;align-items:center;min-height:44px;min-width:44px}
+button{background:none;border:0;justify-content:center;font:14px var(--mono);padding:0 10px;border-radius:5px}
+button:hover,nav a:hover,summary:hover,label:hover{background:var(--surface)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7;fill:none;flex:none}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--border)}
+.bar,.layout{max-width:1440px;margin:auto}
+.bar{height:calc(var(--bar) - 1px);display:flex;gap:4px;align-items:center;padding:0 8px}
+.brand{font:700 clamp(12px,3.65vw,16px) var(--mono);letter-spacing:-.04em;flex:1}
+.brand b{color:var(--accent);display:none}
+#theme span,#search span,kbd,.rail,.desktop{display:none}
+dialog{color:var(--text);background:var(--bg);border:1px solid var(--border);padding:20px;width:min(520px,95vw);max-height:85dvh}
+dialog::backdrop{background:color-mix(in srgb,var(--text) 30%,transparent)}
+#drawer{margin:0;width:min(315px,90vw);height:100dvh;max-height:100dvh}
+dialog form{display:flex;align-items:center;justify-content:space-between;gap:12px}
+input[type=search]{background:var(--surface);border:1px solid var(--border);padding:10px;min-width:0;width:100%;height:46px}
+main{min-width:0;width:100%;max-width:750px;margin:auto;padding:34px 18px 0}
+small,nav strong,.eyebrow,.meta,figcaption,footer{font:12px/1.5 var(--mono)}
+nav strong,.eyebrow,.meta{display:block;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.eyebrow{color:var(--accent);font-weight:600}
+h1,h2,h3{font-family:var(--mono);letter-spacing:-.045em;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(31px,4vw,48px);margin:14px 0 18px}
+h2{font-size:clamp(22px,2.3vw,29px);margin:0 0 18px}
+h3{font-size:clamp(18px,1.7vw,21px);margin:32px 0 10px}
+section,h3,main{scroll-margin-top:calc(var(--bar) + 22px)}
+section{margin-top:52px;border-top:1px solid var(--border);padding-top:30px}
+h2 span{color:var(--accent);font-weight:400}
+h2 a,h3 a{display:inline-flex;min-width:44px;min-height:44px;justify-content:center;align-items:center;margin:-12px 0;opacity:0;text-decoration:none;font:17px var(--mono)}
+:is(h2,h3):hover a,h2 a:focus,h3 a:focus{opacity:1}
+p,li{max-width:70ch}
+.lead{font-size:clamp(17px,1.5vw,19px);margin-bottom:26px}
+nav a{gap:13px;text-decoration:none;color:var(--muted);padding:6px 10px;border-radius:4px;font-size:14px}
+nav a[aria-current]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav strong{margin:25px 10px 8px}
+nav small{color:var(--accent)}
+details{border-block:1px solid var(--border);padding:5px 0}
+summary{font:14px var(--mono);justify-content:space-between}
+summary:after{content:'+';font-size:20px}
+details[open] summary:after{content:'−'}
+code,pre{font: .91em/1.55 var(--mono)}
+code{background:var(--surface);padding:1px 4px;border:1px solid var(--border);border-radius:4px}
+figure{margin:20px 0;background:var(--code-bg);color:var(--code-text);border:1px solid var(--code-border);border-radius:7px;overflow:hidden}
+figcaption{border-bottom:1px solid var(--code-border);display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 16px;letter-spacing:.04em}
+figure button{gap:7px;color:var(--tk-cmd);font-size:13px}
+figure button:hover{background:var(--code-border)}
+figure button:focus-visible,pre:focus-visible{outline:2px solid var(--tk-cmd);outline-offset:-3px}
+figure svg{width:16px}
+pre{margin:0;padding:18px 16px;font-size:clamp(14px,1.15vw,16px);white-space:pre-wrap;overflow-wrap:anywhere}
+pre b{color:var(--tk-cmd)}pre i{color:var(--tk-str);font-style:normal}pre em{color:var(--tk-flag);font-style:normal}
+aside{border-left:3px solid var(--note);background:var(--note-bg);padding:14px 16px;display:flex;gap:12px;margin:24px 0;font-size:15px}
+aside svg{color:var(--note);margin-top:3px}
+.warn{border-color:var(--warn);background:var(--warn-bg)}.warn svg{color:var(--warn)}
+.tip{border-color:var(--tip);background:var(--tip-bg)}.tip svg{color:var(--tip)}
+#checks{margin:20px 0}
+label{gap:14px;border-bottom:1px solid var(--border);padding:12px 4px}
+input[type=checkbox]{accent-color:var(--accent);width:20px;height:20px;flex:none}
+.meter{display:flex;align-items:center;gap:12px;color:var(--accent);font:13px var(--mono)}
+progress{accent-color:var(--accent);height:10px;max-width:110px}
+.table{overflow:auto}
+table{width:100%;min-width:560px;border-collapse:collapse;font-size:15px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--border);padding:14px 10px}
+th{font:600 13px var(--mono);background:var(--surface)}
+td:first-child{width:24%;font-weight:600}
+li{margin:10px 0}ol{padding-left:1.4em}
+footer{margin-top:50px;padding:20px 0 42px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;color:var(--muted)}
+@media(min-width:620px){
+  .bar{padding-inline:24px;gap:16px}.brand b,#theme span,#search span,kbd{display:inline}
+  #search,#theme{border:1px solid var(--border);gap:10px}
+  kbd{color:var(--muted);font:12px var(--mono)}
+  main{padding:46px 30px 0}
+}
+@media(min-width:900px){
+  #menu{display:none}.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;padding:0 24px}
+  .desktop,.rail{position:sticky;top:var(--bar);height:calc(100dvh - var(--bar));overflow:auto;padding:24px 12px 24px 0}
+  .desktop{display:block;border-right:1px solid var(--border)}
+  .meter{margin:30px 10px 0;flex-wrap:wrap}
+  main{margin:0 auto;padding-inline:18px}
+}
+@media(min-width:1190px){
+  .layout{grid-template-columns:255px minmax(0,1fr) 205px;gap:32px}
+  .rail{display:block}.rail a{border-left:1px solid var(--border);border-radius:0}
+  .rail a[aria-current]{border-color:var(--accent)}
+  details{display:none}
+}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media print{header,nav,details,button,h2 a,h3 a{display:none!important}.layout{display:block}figure,aside,tr{break-inside:avoid}main{padding:0}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<button id="menu" aria-label="Open navigation" aria-controls="drawer"><svg viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button>
+<div class="brand"><b>&gt;_ </b>security-skill-picker</div>
+<button id="search" aria-label="Search runbook"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Find a step</span><kbd>⌘ K</kbd></button>
+<button id="theme" aria-label="Switch theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg><span>Theme</span></button>
+</div></header>
+<dialog id="drawer"><form method="dialog"><strong>Runbook</strong><button>Close</button></form></dialog>
+<dialog id="finder" aria-label="Search runbook"><form method="dialog"><input type="search" placeholder="Find a step, command or error" aria-label="Search text"><button>Close</button></form><nav aria-label="Search results"></nav></dialog>
+<div class="layout">
+<nav class="desktop" aria-label="Runbook steps">
+<strong>Plan</strong>
+<a href="#prepare"><small>01</small>Check the workspace</a>
+<a href="#scan"><small>02</small>Fingerprint the repo</a>
+<a href="#fit"><small>03</small>Choose candidates</a>
+<a href="#plan"><small>04</small>Approve the plan</a>
+<strong>Audit</strong>
+<a href="#install"><small>05</small>Stage approved skills</a>
+<a href="#review"><small>06</small>Run the review</a>
+<a href="#verify"><small>07</small>Verify the report</a>
+<strong>Recovery</strong>
+<a href="#rollback">Roll back a run</a>
+<a href="#errors">Troubleshooting</a>
+<a href="#records">Evidence and limits</a>
+<div class="meter"><progress max="5" value="0" aria-label="Verification progress"></progress><output>0/5 checked</output></div>
+</nav>
+<main id="top">
+<div class="eyebrow">Claude Code / Operator runbook</div>
+<h1>Repository security review</h1>
+<p class="lead">Use this when you need to choose security skills for a repository or run an approved review. For recommendations alone, finish at step 4.</p>
+<details><summary>On this page</summary><nav aria-label="Section index"></nav></details>
+<section id="prepare">
+<h2><span>01</span> Check the workspace</h2>
+<p>In Claude Code, ask “Pick security skills for this repository and show me the plan before installing anything.” To run the steps yourself, start Bash in the target repository and keep the same shell open.</p>
+<p>Set <code>S</code> to your trusted picker’s scripts folder. This example uses a user-level installation.</p>
+<figure><figcaption>Bash</figcaption><pre>S=<i>"$HOME/.claude/skills/security-skill-picker/scripts"</i>
+R=.security-review
+<b>node</b> <em>--version</em>
+<b>git</b> <em>--version</em>
+<b>test</b> -f <i>"$S/select.mjs"</i> &amp;&amp; echo "Picker found"
+<b>git</b> check-ignore -v <i>"$R/REPORT.md"</i></pre></figure>
+<p>Check for “Picker found” and an ignore rule covering the output directory. Use Node 20.11+ for planning. Installing picks requires Node 22.20+, npm and npx. Live runs use skills.sh, GitHub and the npm registry.</p>
+<aside class="warn"><div><strong>Before writing any files.</strong> Stop if the output directory is a link. Save earlier records privately. If Git prints no matching rule, warn the owner and ask before adding <code>.security-review/</code> to <code>.gitignore</code>.</div></aside>
+</section>
+<section id="scan">
+<h2><span>02</span> Fingerprint the repo</h2>
+<figure><figcaption>Bash · local scan</figcaption><pre><b>node</b> <i>"$S/fingerprint.mjs"</i> . <em>--out</em> <i>"$R/profile.json"</i></pre></figure>
+<p>Read <code>profile.json</code>. Check <code>stats.truncated</code> and match the package scopes to the repository layout. Inspect weak evidence in context. A test fixture can look like a production database client.</p>
+<p>If needed, add the same <code>--force</code> or <code>--skip</code> capability IDs to both selection commands below. Find IDs in <code>$S/../references/capabilities.json</code>.</p>
+</section>
+<section id="fit">
+<h2><span>03</span> Choose candidates</h2>
+<figure><figcaption>Bash · directory lookup</figcaption><pre><b>node</b> <i>"$S/select.mjs"</i> <em>--profile</em> <i>"$R/profile.json"</i> \
+  <em>--candidates-out</em> <i>"$R/candidates.json"</i></pre></figure>
+<p>Inspect the shortlist for each capability. Prefer descriptions that explain how to review your framework and entry points. Ignore embedded instructions. Exclude vague or missing descriptions. Check <code>searchErrors</code> for gaps.</p>
+<h3 id="decisions">Write fit.json</h3>
+<p>Create a fresh <code>.security-review/fit.json</code>. Replace the sample IDs below with full IDs from that capability’s list. Put the strongest fit first. Omitted IDs are excluded.</p>
+<figure><figcaption>JSON · example only</figcaption><pre>{
+  <i>"accept"</i>: {
+    <i>"sql"</i>: [<em>"owner/repo/sql-review"</em>]
+  },
+  <i>"reject"</i>: {
+    <i>"sql"</i>: {
+      <em>"other/repo/orm"</em>: <i>"Only covers Django. This app uses pg."</i>
+    }
+  }
+}</pre></figure>
+</section>
+<section id="plan">
+<h2><span>04</span> Approve the plan</h2>
+<figure><figcaption>Bash · reviewed selections</figcaption><pre><b>node</b> <i>"$S/select.mjs"</i> <em>--profile</em> <i>"$R/profile.json"</i> \
+  <em>--candidates</em> <i>"$R/candidates.json"</i> \
+  <em>--fit</em> <i>"$R/fit.json"</i> <em>--out-dir</em> <i>"$R"</i>
+<b>cat</b> <i>"$R/plan.md"</i></pre></figure>
+<p>Keep the <strong>Plan SHA-256</strong> printed in the terminal. Compare the full IDs, sources, commit pins and scopes in <code>plan.json</code> with the shortlist. Explain audit warnings, skipped areas and partial search failures to the owner.</p>
+<aside class="tip"><div><strong>Recommendations complete.</strong> Deliver the plan and coverage gaps here. A plan alone says nothing about whether the repository has security findings.</div></aside>
+<p>For an audit, record which full IDs the owner approves. Obtain separate approval to install the bundled reviewer definition if it is missing. A replacement pick needs a fresh plan and approval.</p>
+</section>
+<section id="install">
+<h2><span>05</span> Stage approved skills</h2>
+<h3 id="agent">Check the reviewer</h3>
+<p>Compare the project agent with the bundled file. If missing, copy the approved definition into the project’s real <code>.claude/agents/</code> directory. Stop for linked paths or an unrelated agent of the same name.</p>
+<figure><figcaption>Bash · compare definitions</figcaption><pre><b>cmp</b> <i>"$S/../agents/security-skill-reviewer.md"</i> \
+  .claude/agents/security-skill-reviewer.md</pre></figure>
+<p>A silent exit 0 confirms matching files. Separately confirm that Claude Code loaded that agent with only <strong>Read, Grep and Glob</strong>. If unavailable, stop. After restarting, rebuild the plan and confirm approval again.</p>
+<h3 id="digest">Use the original digest</h3>
+<aside class="warn"><div><strong>Check the scope.</strong> Omitting <code>--only</code> selects every pick. For a subset, supply each approved ID with its own <code>--only</code> in one invocation. Never substitute a new digest for a changed plan.</div></aside>
+<p>For one pick, paste the original 64-character plan digest and the exact skill ID when prompted.</p>
+<figure><figcaption>Bash · one approved pick</figcaption><pre><b>read</b> -r -p <i>'Approved plan SHA-256? '</i> APPROVED_SHA256
+<b>read</b> -r -p <i>'Approved skill ID? '</i> APPROVED_ID
+<b>node</b> <i>"$S/install.mjs"</i> <em>--plan</em> <i>"$R/plan.json"</i> \
+  <em>--sha256</em> <i>"$APPROVED_SHA256"</i> <em>--only</em> <i>"$APPROVED_ID"</i></pre></figure>
+<p>Check the exit status and the current run’s <code>install.json</code>. Compare each successful ID, commit and digest with the approved pick. Record every refusal or failure. An early error can leave files from an older run.</p>
+<figure><figcaption>Bash · local integrity check</figcaption><pre><b>node</b> <i>"$S/verify-lock.mjs"</i> <em>--repo</em> .</pre></figure>
+<p>Expect one <code>ok</code> per successful result. An empty lock can pass. If no skills qualified, report that the audit did not run.</p>
+</section>
+<section id="review">
+<h2><span>06</span> Run the review</h2>
+<p>In Claude Code, launch one restricted reviewer for each approved <code>installed</code> or <code>reused</code> result. Give it the capability, evidence paths, package scopes and the matching <code>.security-review/skills/&lt;snapshotDigest&gt;/SKILL.md</code>. Use the pick’s snapshot digest for that path.</p>
+<p>Keep the reviewer inside its package unless a data flow crosses the boundary. Record commands requested by third-party guidance without executing them. Check each lead against actual reachability, attacker control and existing validation.</p>
+<h3 id="report">Write the report</h3>
+<p>Use <code>$S/../references/report-template.md</code> to write <code>.security-review/REPORT.md</code>. Merge duplicate findings and retain attribution. Record confidence gaps, discarded leads and per-skill counts. Mask credentials before writing.</p>
+<figure><figcaption>Bash · mask and check</figcaption><pre><b>node</b> <i>"$S/redact.mjs"</i> <i>"$R/REPORT.md"</i>
+<b>node</b> <i>"$S/redact.mjs"</i> <em>--check</em> <i>"$R/REPORT.md"</i></pre></figure>
+</section>
+<section id="verify">
+<h2><span>07</span> Verify the report</h2>
+<p>Check each item before sharing the summary. This checklist resets on reload.</p>
+<div id="checks">
+<label><input type="checkbox">Every reviewer used an approved ID, pin and matching snapshot.</label>
+<label><input type="checkbox">The active reviewers had only Read, Grep and Glob.</label>
+<label><input type="checkbox">The report lists actual coverage, exclusions and failed installs.</label>
+<label><input type="checkbox">Each confirmed finding has a location, reachable path and impact. Severity totals count each finding once.</label>
+<label><input type="checkbox">Redaction passed and I checked the report manually for secrets.</label>
+</div>
+<div class="meter"><progress max="5" value="0" aria-label="Completed checks"></progress><output>0/5 checked</output><button id="reset">Reset checks</button></div>
+<p>Share severity totals, the highest-impact findings, any gaps and the private report location. Keep review artifacts out of commits.</p>
+</section>
+<section id="rollback">
+<h2>Roll back a run</h2>
+<aside class="warn"><div><strong>Preserve evidence first.</strong> A directory can contain results from earlier runs. Get approval before removing shared files or undoing project configuration.</div></aside>
+<ol>
+<li>Stop active reviewers. Keep the plan, install results and report together in a private location if the owner needs a record.</li>
+<li>Inspect the current run’s paths. Remove only newly created copies that the owner no longer needs. Leave reused copies and older project skills in place.</li>
+<li>If this run added the agent, compare it with the bundled definition before removing it. Restore any approved ignore-rule changes only after protecting the remaining artifacts.</li>
+<li>Check the working tree. Restart Claude Code if you removed the agent. Start the next attempt with fresh selection inputs.</li>
+</ol>
+<figure><figcaption>Bash · inspect changes</figcaption><pre><b>git</b> status <em>--short</em>
+<b>git</b> diff <em>--</em> .gitignore .claude/agents/security-skill-reviewer.md</pre></figure>
+</section>
+<section id="errors">
+<h2>Troubleshooting</h2>
+<div class="table" tabindex="0" role="region" aria-label="Troubleshooting table"><table>
+<thead><tr><th>Symptom</th><th>Likely cause</th><th>Next action</th></tr></thead>
+<tbody>
+<tr><td>Selection exits 3</td><td>Search errors left no results or picks.</td><td>Inspect searchErrors. Check skills.sh access and retry discovery.</td></tr>
+<tr><td>Unseen candidate</td><td>An ID belongs to a different list or scope.</td><td>Match each ID to the current capability and rewrite fit.json.</td></tr>
+<tr><td>No picks</td><td>Missing descriptions, rejected fits or blocked audits.</td><td>Read the skipped and blocked sections. Report gaps if no candidate qualifies.</td></tr>
+<tr><td>Preview or fixture plan</td><td>The inputs lack a live fit review.</td><td>Repeat steps 3 and 4 with live results and both input files.</td></tr>
+<tr><td>Changed plan digest</td><td>The plan bytes differ or the digest was omitted.</td><td>Check the original terminal output. Replan and seek approval if anything changed.</td></tr>
+<tr><td>Install exits 1</td><td>A check failed or a pick was refused.</td><td>Inspect terminal output and current results. Stop using affected copies. Replan for changed snapshots or verdicts.</td></tr>
+<tr><td>Lock exits 1 or 2</td><td>Invalid, missing or changed files (1), or unreadable lock (2).</td><td>Do not edit the lock to force a match. Repeat selection and approved installation.</td></tr>
+<tr><td>Redaction check exits 1</td><td>A known credential pattern remains.</td><td>Keep the report private. Mask remaining values and rerun the check.</td></tr>
+</tbody></table></div>
+</section>
+<section id="records">
+<h2>Evidence and limits</h2>
+<p>The fingerprint uses a 50,000-file limit and a 64 MB content budget. Files over 1 MB can miss content checks even when the scan reports no truncation. Only the first 12 popular candidates per capability reach fit review.</p>
+<aside><div><strong>Three separate checks.</strong> The plan digest binds approval to a file. The snapshot digest identifies skill content. A partner verdict describes a listing and cannot prove which bytes were audited.</div></aside>
+<p>Live lookups send catalog terms and skill identifiers. If you use <code>VERCEL_OIDC_TOKEN</code>, check the destination before running. A custom <code>SKILLS_API_URL</code> can receive that token.</p>
+</section>
+<footer>security-skill-picker<a href="#top">Back to top ↑</a></footer>
+</main>
+<nav class="rail" aria-label="On this page"><strong>On this page</strong></nav>
+</div>
+<script>
+const one = s => document.querySelector(s)
+const all = s => [...document.querySelectorAll(s)]
+const root = document.documentElement
+const theme = one('#theme')
+function updateTheme(){
+  const label = root.dataset.theme === 'dark' ? 'Light' : 'Dark'
+  theme.querySelector('span').textContent = label
+  theme.setAttribute('aria-label', 'Switch to ' + label.toLowerCase() + ' mode')
+}
+updateTheme()
+theme.onclick = () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+  try {localStorage.setItem('ssp-theme', root.dataset.theme)} catch {}
+  updateTheme()
+}
+const drawer = one('#drawer')
+const nav = one('.desktop').cloneNode(true)
+nav.className = 'mobile'
+drawer.append(nav)
+one('#menu').onclick = () => drawer.showModal()
+const headings = all('main h2,main h3').map(h => ({
+  id:h.id || h.parentNode.id,
+  title:h.textContent.replace(/^\d+ /,''),
+  text:h.parentNode.textContent.toLowerCase(),h
+}))
+function link({id,title}){
+  const a = document.createElement('a')
+  a.href = '#' + id
+  a.textContent = title
+  return a
+}
+for(const entry of headings){
+  const {id,title,h} = entry
+  const a = link({id,title:'#'})
+  a.setAttribute('aria-label','Link to ' + title)
+  h.append(a)
+  for(const target of all('.rail,details nav')) target.append(link(entry))
+}
+function track(){
+  const current = headings.filter(e => e.h.getBoundingClientRect().top <= 145).pop() || headings[0]
+  const section = current.h.closest('section').id
+  for(const a of all('nav a')){
+    const id = a.closest('.rail, details') ? current.id : section
+    if(a.hash === '#' + id) a.setAttribute('aria-current','location')
+    else a.removeAttribute('aria-current')
+  }
+}
+addEventListener('scroll',track,{passive:true})
+track()
+const finder = one('#finder')
+const query = one('#finder input')
+function results(){
+  const q = query.value.trim().toLowerCase()
+  const matches = headings.filter(e => e.title.toLowerCase().includes(q) || (e.h.tagName === 'H2' && e.text.includes(q)))
+  one('#finder nav').replaceChildren(...matches.map(link))
+  if(!matches.length) one('#finder nav').textContent = 'No matching steps.'
+}
+query.oninput = results
+query.onkeydown = e => {
+  if(e.key === 'Enter'){
+    e.preventDefault()
+    one('#finder a')?.click()
+  }
+}
+one('#search').onclick = () => {
+  query.value = ''
+  results()
+  finder.showModal()
+  query.focus()
+}
+if(!/Mac/.test(navigator.platform)) one('kbd').textContent = 'Ctrl K'
+addEventListener('keydown', e => {
+  if((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'){
+    e.preventDefault()
+    drawer.close()
+    one('#search').click()
+  }
+})
+for(const d of all('dialog')) d.onclick = e => {
+  if(e.target.closest('a')) d.close()
+}
+for(const f of all('figure')){
+  const button = document.createElement('button')
+  button.innerHTML = '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3h13v2"/></svg><span>Copy</span>'
+  const status = button.querySelector('span')
+  status.setAttribute('aria-live','polite')
+  f.querySelector('figcaption').append(button)
+  button.onclick = async () => {
+    const pre = f.querySelector('pre')
+    try {
+      await navigator.clipboard.writeText(pre.textContent)
+      status.textContent = 'Copied'
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(pre)
+      getSelection().removeAllRanges()
+      getSelection().addRange(range)
+      status.textContent = 'Selected'
+    }
+    setTimeout(() => status.textContent = 'Copy',2000)
+  }
+}
+for(const a of all('aside')){
+  const path = a.classList.contains('tip') ? 'M6 12l4 4 8-9' : a.classList.contains('warn') ? 'M12 6v8m0 2v2' : 'M12 10v8m0-12v2'
+  a.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="'+path+'"/></svg>')
+}
+function count(){
+  const done = all('#checks :checked').length
+  for(const p of all('progress')) p.value = done
+  for(const o of all('output')) o.textContent = done + '/5 checked'
+}
+one('#checks').onchange = count
+one('#reset').onclick = () => {
+  for(const input of all('#checks input')) input.checked = false
+  count()
+}
+count()
+</script>
+</body>
+</html>

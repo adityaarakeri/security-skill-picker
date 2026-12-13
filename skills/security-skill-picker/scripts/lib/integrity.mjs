@@ -6,9 +6,6 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
-/** Same exclusions the `skills` CLI applies before hashing. */
-const EXCLUDE_FILES = new Set(['metadata.json']);
-const EXCLUDE_DIRS = new Set(['.git', '__pycache__', '__pypackages__']);
 const OWNER_REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+$/;
 const SHA = /^[0-9a-f]{40}$/;
 
@@ -46,20 +43,25 @@ async function walk(dir, prefix, out) {
   const entries = await readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      if (EXCLUDE_DIRS.has(entry.name)) continue;
       await walk(join(dir, entry.name), `${prefix}${entry.name}/`, out);
     } else if (entry.isFile()) {
-      if (EXCLUDE_FILES.has(entry.name)) continue;
       out.push({ path: `${prefix}${entry.name}`, contents: await readFile(join(dir, entry.name)) });
-    }
-    // Symlinks inside a skill are ignored on purpose: they could point anywhere.
+    } else throw new Error('Unexpected link or special file: ' + entry.name);
   }
 }
 
-function normalize(contents) {
-  const buf = Buffer.isBuffer(contents) ? contents : Buffer.from(String(contents), 'utf8');
-  if (buf.includes(0) || !buf.includes('\r\n')) return buf;
-  return Buffer.from(buf.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+// Snapshot paths are relative POSIX paths. Reject ambiguous or duplicate entries.
+function checkedFiles(files) {
+  const seen = new Set();
+  return files.map(({ path, contents }) => {
+    if (typeof path !== 'string' || seen.has(path) || /[\\\0]/.test(path)
+      || path.split('/').some((p) => !p || p === '.' || p === '..' || p === '.git')) {
+      throw new Error('Invalid or duplicate snapshot path');
+    }
+    seen.add(path);
+    if (typeof contents !== 'string' && !Buffer.isBuffer(contents)) throw new Error('Invalid file contents');
+    return { path, content: Buffer.from(contents) };
+  });
 }
 
 function sha256(buf) {
@@ -68,9 +70,8 @@ function sha256(buf) {
 
 /** Stable digest of a set of files, for the lock file. */
 export function digestFiles(files) {
-  const entries = files
-    .filter((f) => !isExcludedPath(f.path))
-    .map((f) => ({ path: Buffer.from(f.path.split('\\').join('/'), 'utf8'), content: normalize(f.contents) }))
+  const entries = checkedFiles(files)
+    .map(({ path, content }) => ({ path: Buffer.from(path), content }))
     .sort((a, b) => Buffer.compare(a.path, b.path));
   const hash = createHash('sha256');
   for (const { path, content } of entries) {
@@ -83,18 +84,14 @@ export function digestFiles(files) {
   return hash.digest('hex');
 }
 
-function isExcludedPath(path) {
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts.some((part, i) => (i === parts.length - 1 ? EXCLUDE_FILES.has(part) : EXCLUDE_DIRS.has(part)));
-}
-
 /**
  * Compare installed files with the skills.sh snapshot, file by file.
  * Comparing files directly means we don't depend on how skills.sh computes its own hash.
  */
 export function compareWithSnapshot(installed, snapshotFiles) {
-  const want = new Map(snapshotFiles.filter((f) => !isExcludedPath(f.path)).map((f) => [f.path.split('\\').join('/'), sha256(normalize(f.contents))]));
-  const have = new Map(installed.filter((f) => !isExcludedPath(f.path)).map((f) => [f.path, sha256(normalize(f.contents))]));
+  const hashes = (files) => new Map(checkedFiles(files).map((f) => [f.path, sha256(f.content)]));
+  const want = hashes(snapshotFiles);
+  const have = hashes(installed);
   const missing = [...want.keys()].filter((p) => !have.has(p));
   const extra = [...have.keys()].filter((p) => !want.has(p));
   const changed = [...want.keys()].filter((p) => have.has(p) && have.get(p) !== want.get(p));
