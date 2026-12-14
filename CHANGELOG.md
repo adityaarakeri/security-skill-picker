@@ -4,6 +4,23 @@ All notable changes to this project are written down here. The format follows [K
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- `prepare-review.mjs`, `scripts/lib/review.mjs`, and `references/reviewer.md` to verify an independently reviewed local Git checkout and emit filtered review packets for an isolated, tool-disabled reviewer.
+- `metadata.version` in `SKILL.md` frontmatter.
+
+### Changed
+
+- Candidate selection strips marketplace prose, descriptions, arbitrary URLs, and freeform audit summaries.
+- `fingerprint.mjs` classifies sensitive files locally and limits review excerpts to filtered non-sensitive files (secret reviews emit locations only).
+- Plan schema bumped to 3; `SKILLS_API_URL` override removed.
+
+### Removed
+
+- Dynamic skill installer (`scripts/install.mjs`, `scripts/lib/install.mjs`), lock verifier (`scripts/verify-lock.mjs`), and persistent Claude Code reviewer agent definition (`agents/security-skill-reviewer.md`).
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

@@ -1,6 +1,8 @@
 ---
 name: security-skill-picker
 description: Recommend security review skills from repository metadata or prepare a limited review with a separately approved local reviewer and filtered evidence.
+metadata:
+  version: "0.4.0"
 ---
 
 # Security skill picker

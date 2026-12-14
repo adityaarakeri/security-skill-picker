@@ -1,6 +1,6 @@
 {
   "name": "security-skill-picker",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Select security reviewers from marketplace metadata and prepare filtered evidence for independently approved reviews.",
   "type": "module",
   "license": "MIT",
