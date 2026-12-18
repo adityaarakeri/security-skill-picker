@@ -16,7 +16,7 @@ if (name !== 'security-skill-picker') errors.push(`name "${name}" must match the
 if (!description) errors.push('description is missing');
 else if (description.length > 1024) errors.push(`description is ${description.length} chars, limit is 1024`);
 if (/[<>]/.test(description ?? '')) errors.push('description must not contain angle brackets');
-for (const ref of ['scripts/fingerprint.mjs', 'scripts/select.mjs', 'scripts/prepare-review.mjs', 'scripts/lib/review.mjs', 'scripts/redact.mjs', 'references/reviewer.md', 'references/capabilities.json', 'references/report-template.md']) {
+for (const ref of ['scripts/fingerprint.mjs', 'scripts/lib/changes.mjs', 'scripts/report.mjs', 'scripts/select.mjs', 'scripts/prepare-review.mjs', 'scripts/lib/review.mjs', 'scripts/redact.mjs', 'references/reviewer.md', 'references/capabilities.json', 'references/report-template.md']) {
   if (!existsSync(join(dir, ref))) errors.push(`missing ${ref}`);
 }
 if (md.includes('\u2014')) errors.push('SKILL.md contains an em dash');

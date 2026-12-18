@@ -1,6 +1,6 @@
 ---
 name: security-skill-picker
-description: Recommend security review skills from repository metadata or prepare a limited review with a separately approved local reviewer and filtered evidence.
+description: Find security skills on skills.sh that fit a repository. Use when asked which security reviewers to install, how to plan a stack-specific security audit, or how to prepare a limited review with an independently approved local reviewer. Match signals such as authentication, databases, infrastructure and AI integrations to candidate skills. Stop at recommendations unless a review is requested.
 metadata:
   version: "0.4.1"
 ---
@@ -20,6 +20,8 @@ Confirm `.security-review` is absent or a real directory. Avoid linked destinati
 ```bash
 node "$SKILL_DIR/scripts/fingerprint.mjs" . --out .security-review/profile.json
 ```
+
+For changed-file triage only, run `node "$SKILL_DIR/scripts/fingerprint.mjs" . --changed-since HEAD`. Label the results partial. Always use the full scan above for planning.
 
 Check the profile's scopes, strength and truncation flag. Mark weak signals as tentative. Use the user's stack information to resolve ambiguity. Apply the same `--force id` or `--skip id` to both selection commands when needed. IDs are in `references/capabilities.json`.
 
@@ -44,7 +46,11 @@ Write a fresh `.security-review/fit.json` with shortlisted IDs in preference ord
 node "$SKILL_DIR/scripts/select.mjs" --profile .security-review/profile.json --candidates .security-review/candidates.json --fit .security-review/fit.json --out-dir .security-review
 ```
 
-Keep the printed plan SHA-256. Stop on errors. Exit 3 means search failures left no results. Report partial errors, uncovered capabilities, warnings, sources, scopes and full commit pins. **End here for recommendations.**
+Keep the printed plan SHA-256. Stop on errors. Exit 3 means search failures left no results. Report partial errors, uncovered capabilities, warnings, sources, scopes and full commit pins.
+
+For a concise summary, run `node "$SKILL_DIR/scripts/report.mjs" --plan .security-review/plan.json --format markdown`. Use `--format json` for structured output. Add `--compare previous-plan.json` only with a user-designated baseline. Treat comparisons as informational and never use a previous plan for approval.
+
+**End here for recommendations.**
 
 ## Enforce read-only review
 

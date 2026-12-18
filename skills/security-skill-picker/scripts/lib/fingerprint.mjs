@@ -1,4 +1,5 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
+import { changedPaths } from './changes.mjs';
 import { basename, extname, join, relative, sep } from 'node:path';
 import { sensitiveText, safeLabel } from './redact.mjs';
 import { isManifest, parseManifest } from './manifests.mjs';
@@ -42,7 +43,7 @@ const MAX_EVIDENCE = 8;
  *
  * @param {string} root repository root
  * @param {ReturnType<import('./catalog.mjs').loadCatalog>} catalog
- * @param {{maxFiles?: number, maxFileBytes?: number, maxTotalBytes?: number}} [limits]
+ * @param {{changedSince?: string, maxFiles?: number, maxFileBytes?: number, maxTotalBytes?: number}} [limits]
  */
 export async function fingerprintRepo(root, catalog, limits = {}) {
   const maxFiles = limits.maxFiles ?? 50_000;
@@ -56,7 +57,8 @@ export async function fingerprintRepo(root, catalog, limits = {}) {
 
   const files = [];
   const dirs = [];
-  await walk(root, root, files, dirs, maxFiles, stats);
+  const changes = limits.changedSince === undefined ? null : changedPaths(root, limits.changedSince);
+  await walk(root, root, files, dirs, maxFiles, stats, changes?.paths);
 
   // 1. Directory signals, e.g. ".github/workflows" or "migrations".
   for (const relDir of dirs) {
@@ -178,6 +180,7 @@ export async function fingerprintRepo(root, catalog, limits = {}) {
   return {
     tool: 'security-skill-picker',
     schema: 1,
+    ...(changes ? { partial: true, changedSince: changes.base } : {}),
     repo: safeLabel(basename(root)),
     ...(limits.reviewCapability ? { excerpts } : {}),
     scannedAt: new Date().toISOString(),
@@ -213,7 +216,7 @@ function addEvidence(results, id, type, detail, path = detail) {
   if (r.evidence.length < MAX_EVIDENCE) r.evidence.push({ type, detail: safeLabel(detail) });
 }
 
-async function walk(root, dir, files, dirs, maxFiles, stats) {
+async function walk(root, dir, files, dirs, maxFiles, stats, paths) {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -224,13 +227,14 @@ async function walk(root, dir, files, dirs, maxFiles, stats) {
   for (const entry of entries) {
     if (files.length >= maxFiles) { stats.truncated = true; return; }
     const abs = join(dir, entry.name);
+    if (paths && !paths.has(relative(root, abs))) continue;
     if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name.toLowerCase())) continue;
       const relDir = relative(root, abs);
       if (INSTALLED_SKILLS_DIR.test(relDir.split(sep).join('/'))) continue;
       dirs.push(relDir);
-      await walk(root, abs, files, dirs, maxFiles, stats);
+      await walk(root, abs, files, dirs, maxFiles, stats, paths);
     } else if (entry.isFile()) {
       stats.filesSeen += 1;
       files.push(relative(root, abs));

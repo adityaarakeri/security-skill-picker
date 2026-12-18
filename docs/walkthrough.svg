@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="320" viewBox="0 0 840 320" role="img" aria-labelledby="title desc">
+<title id="title">From a PostgreSQL dependency to a review plan</title>
+<desc id="desc">Offline demo with simulated catalog results. The picker blocks sqli-scanner for a failed audit and flags a medium warning for db-guard. No reviewer runs.</desc>
+<rect width="840" height="320" rx="16" fill="#102536"/>
+<path d="M46 91V252" stroke="#587582" stroke-width="2"/>
+<g fill="#80e9d3"><circle cx="46" cy="91" r="7"/><circle cx="46" cy="172" r="7"/><circle cx="46" cy="252" r="7"/></g>
+<g font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#f6fafc">
+<g font-family="monospace" fill="#80e9d3" font-size="17"><text x="36" y="40">$ npm run demo</text><text x="805" y="40" text-anchor="end">OFFLINE  /  node-sql-api</text></g>
+<g font-weight="bold"><text x="76" y="98">Detect SQL</text><text x="76" y="179">Check audits</text><text x="76" y="259">Preview plan</text></g>
+<text x="256" y="98">pg in package.json</text><text x="256" y="127" fill="#bad1de">Additional evidence at src/db.js:4</text>
+<text x="256" y="179" fill="#ffb0ae">sqli-scanner blocked · failed audit</text><text x="256" y="208" fill="#ffda90">db-guard shortlisted · medium warning</text>
+<text x="256" y="259">7 picks across the API, including db-guard for SQL</text><text x="256" y="288" fill="#bad1de">4 blocked candidates · No reviewer ran</text>
+</g></svg>

@@ -9,13 +9,15 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "test": "node --test test/fingerprint.test.mjs test/select.test.mjs test/skills-api.test.mjs test/review.test.mjs test/redact.test.mjs test/ranking.test.mjs",
+    "test": "node --test test/fingerprint.test.mjs test/select.test.mjs test/skills-api.test.mjs test/review.test.mjs test/redact.test.mjs test/ranking.test.mjs test/changes.test.mjs test/report.test.mjs",
     "lint": "eslint .",
     "check": "node tools/validate-skill.mjs",
     "build": "npm run check && node tools/build-skill.mjs",
     "fingerprint": "node skills/security-skill-picker/scripts/fingerprint.mjs",
     "plan": "node skills/security-skill-picker/scripts/select.mjs",
-    "demo": "node skills/security-skill-picker/scripts/select.mjs --repo test/fixtures/repos/node-sql-api --fixtures test/fixtures/skills-sh.json"
+    "demo": "node skills/security-skill-picker/scripts/select.mjs --repo test/fixtures/repos/node-sql-api --fixtures test/fixtures/skills-sh.json",
+    "benchmark": "node tools/benchmark.mjs",
+    "report": "node skills/security-skill-picker/scripts/report.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

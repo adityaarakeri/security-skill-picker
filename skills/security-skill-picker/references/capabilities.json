@@ -262,7 +262,8 @@
           "grdb.swift"
         ],
         "content": [
-          "\\b(?:SELECT\\s+[\\w*,\\s.]+\\s+FROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\s+\\w"
+          "\\b(?:SELECT\\s+[\\w*,\\s.]+\\s+FROM|INSERT\\s+INTO|UPDATE\\s+\\w+\\s+SET|DELETE\\s+FROM)\\s+\\w",
+          "\\bsqlite3\\.connect\\s*\\("
         ]
       },
       "queries": [
@@ -341,7 +342,8 @@
           "swashbuckle.aspnetcore"
         ],
         "content": [
-          "\\bhttp\\.(?:createServer|ListenAndServe)\\b"
+          "\\bhttp\\.(?:createServer|ListenAndServe)\\b",
+          "\\b(?:http\\.server\\.)?(?:Threading)?HTTPServer\\s*\\("
         ]
       },
       "queries": [

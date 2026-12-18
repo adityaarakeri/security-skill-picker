@@ -5,13 +5,39 @@
 [![CI](https://github.com/adityaarakeri/security-skill-picker/actions/workflows/ci.yml/badge.svg)](https://github.com/adityaarakeri/security-skill-picker/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Choose security reviewers for your stack and verify independently approved local copies.**
+[![skills.sh installs](https://skills.sh/b/adityaarakeri/security-skill-picker)](https://skills.sh/adityaarakeri/security-skill-picker)
 
-[Copy for AI agents](#copy-for-ai-agents) · [Quickstart](#quickstart) · [Runbook](docs/index.html) · [How it works](#how-it-works) · [Scripts](#scripts) · [Development](#development) · [Limitations](#limitations)
+**Find security skills that match your codebase.**
+
+[Quickstart](#quickstart) · [30-second demo](docs/demo.mp4) · [How it works](#how-it-works) · [Runbook](docs/index.html) · [Scripts](#scripts) · [Development](#development) · [Limitations](#limitations)
 
 </div>
 
-Use security-skill-picker in **Codex, Claude Code, OpenCode or Google Antigravity CLI (agy)** to match security review skills from [skills.sh](https://skills.sh) to your repository. All four clients can build a plan. A full review requires an independently approved checkout and a separate reviewer with all tools disabled.
+The picker checks for 27 security capabilities locally, searches [skills.sh](https://skills.sh) and explains each recommendation. You can see which candidates failed audit or commit checks before deciding whether to use any reviewer.
+
+In the [offline demo](#development), the Node API uses PostgreSQL. Here’s how the picker handles two SQL candidates from the simulated catalog.
+
+| Candidate | Installs | Decision |
+|---|---:|---|
+| `sqli-scanner` | 80K | Blocked because it failed a partner audit |
+| `db-guard` | 60K | Shortlisted with a medium-risk warning. Evidence includes `pg` and `src/db.js:4` |
+
+## Quickstart
+
+From your project root, use Node 22.20+ with npm to install the picker. Select your agent and project scope when prompted. Check the destination before confirming.
+
+```bash
+npx skills add adityaarakeri/security-skill-picker
+```
+
+Start a fresh session in the same project and ask your agent the following.
+
+> Which security skills fit this repository? Show the evidence and coverage gaps. Stop at the plan.
+
+Planning needs Node 20.11+ and Git. Live discovery sends catalog queries and skill IDs to external services. The picker keeps repository source local during discovery. [Check output privacy before running](#before-a-live-run).
+
+<details>
+<summary>Alternative installation methods</summary>
 
 ## Copy for AI agents
 
@@ -34,7 +60,7 @@ Report the commit, destination and how to invoke the skill. Stop there.
 Do not install reviewers, start an audit or change global settings.
 ```
 
-## Quickstart
+### Install for all four clients
 
 For a fresh project, this command copies the picker into both project locations for all four clients. Use Node 22.20+ with npm. The command accepts prompts automatically and can replace existing copies.
 
@@ -44,6 +70,10 @@ npx -y skills@1.10.1 add adityaarakeri/security-skill-picker --skill security-sk
 
 The two targets cover four clients because Codex, OpenCode and agy share the project skills directory. Start a fresh session at the project root after copying.
 
+</details>
+
+### Invoke the picker
+
 | Client | Project skills directory | How to invoke |
 |---|---|---|
 | [Codex](https://developers.openai.com/codex/skills/) | `.agents/skills/` | `$security-skill-picker` |
@@ -51,10 +81,7 @@ The two targets cover four clients because Codex, OpenCode and agy share the pro
 | [OpenCode](https://opencode.ai/docs/skills/) | `.agents/skills/` | Mention `@security-skill-picker` after the skill list loads |
 | [Antigravity CLI (agy)](https://antigravity.google/docs/skills/) | `.agents/skills/` | `/security-skill-picker` after `/skills reload` |
 
-Choose where to stop.
-
-- **Recommendations only** · “Which security skills fit this repository? Stop at the plan.”
-- **Review** · “Run a security review of this repository. Show me the plan before preparing any review input.”
+All four clients can build a plan. For a limited review, ask “Show me the plan before preparing any review input.” You’ll need an independently approved checkout and a separate reviewer with all tools disabled.
 
 Open [docs/index.html](docs/index.html) locally in a browser for the full procedure, verification checklist and recovery steps. The runbook works offline. Live discovery and verification need network access.
 
@@ -68,21 +95,9 @@ Or download `security-skill-picker.skill` from a release (or build it, see [Deve
 - Check `git check-ignore -q .security-review/REPORT.md`. Keep outputs private, avoid linked destinations and preserve earlier records before generating new ones.
 - Plan-only use requires no local reviewer. To go further, the operator must independently approve the publisher, exact commit and skill directory in a separate trusted Git checkout. Never use a marketplace result alone to establish trust.
 
-Output of the offline demo (fixture repo and canned skills.sh data, abridged):
-
-```console
-$ npm run demo
-## Skills (7)
-  Secrets and credentials  ...  pinned d65adc65fe56  5K  pass (LOW)  baseline
-  Authentication and authorization  owasp-review  90K  pass (NONE)
-    dependency: jsonwebtoken (package.json)
-  SQL databases  db-guard  60K  warn (MEDIUM), pinned 111111111111
-    dependency: pg (package.json) · content: src/db.js:4
-## Blocked by the trust gate
-  failed a partner security audit · no partner audit yet · cannot be pinned to a commit
-```
-
 ## How it works
+
+![Offline demo showing how a PostgreSQL dependency leads to two SQL candidates and one recommendation with an audit warning.](docs/walkthrough.svg)
 
 1. **Fingerprint locally.** The profile includes package scopes, signal strength and evidence locations. Treat a weak signal as tentative. The agent does not need to open source files.
 2. **Shortlist by metadata.** Each capability gets up to 12 candidates. The picker discards publisher prose, arbitrary links and partner summaries. It never retrieves skill bodies during selection.
@@ -95,6 +110,23 @@ $ npm run demo
 Replace the complete picker directory in each client after reviewing any local changes. Copying over an existing directory can leave obsolete scripts behind. Rebuild candidate and plan files. The former installer, lock verifier and persistent agent definition have been retired. This release leaves any older agents, skills and locks in place. Review those separately.
 
 ## Scripts
+
+### Repeat checks and compare coverage
+
+From the target repository root, set `S` to the installed scripts directory. Use a partial scan for quick triage and a fresh full plan for coverage comparisons.
+
+```bash
+S=".agents/skills/security-skill-picker/scripts"
+node "$S/fingerprint.mjs" . --changed-since HEAD
+node "$S/report.mjs" --plan .security-review/plan.json
+node "$S/report.mjs" --plan .security-review/plan.json --compare previous-plan.json --format json
+```
+
+Replace `HEAD` with a base commit to include committed changes since that point. The scanner checks current files changed against that commit, including staged, unstaged and untracked non-ignored files. It skips deleted files and links. Unchanged manifests and their package scopes may be missing. Partial profiles cannot be used to plan a review.
+
+See [coverage reports](docs/reports.md) for export options. The [GitHub Actions workflow](.github/workflows/ci.yml) uses the base branch scanner to summarize pull requests without posting source, paths or excerpts. To reuse the job in another repository, set the second checkout’s `repository` to `adityaarakeri/security-skill-picker` and its `ref` to a reviewed picker commit.
+
+### Full review workflow
 
 Run the following from the target repository in one Bash session. Set `S` to the absolute scripts directory of your trusted picker installation. Use the same capability overrides in both selection commands.
 
@@ -176,6 +208,8 @@ Publisher preferences influence preview ranking. Explicit fit order controls rev
 </details>
 
 ## Development
+
+Run `npm run benchmark` to measure detection and recommendation quality on 22 offline fixtures. See [results and limitations](docs/benchmark.md).
 
 ```bash
 git clone https://github.com/adityaarakeri/security-skill-picker.git

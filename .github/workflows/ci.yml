@@ -41,3 +41,42 @@ jobs:
         with:
           name: security-skill-picker.skill
           path: dist/security-skill-picker.skill
+
+  changed-capabilities:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          path: target
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          path: picker
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Summarize changed files with the base branch scanner
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          scanner=picker/skills/security-skill-picker/scripts/fingerprint.mjs
+          if ! grep -q -- '--changed-since' "$scanner"; then
+            echo 'Base branch scanner predates changed-file scans. Skipping.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node "$scanner" target --changed-since "$BASE" |
+            node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const p = JSON.parse(readFileSync(0, "utf8"));
+              console.log("### Security signals in changed files");
+              console.log(p.stats.filesSeen + " files scanned" + (p.stats.truncated ? " (truncated)" : ""));
+              const hits = Object.entries(p.capabilities).filter(([, c]) => c.evidenceCount);
+              for (const [id, c] of hits) console.log("- " + id + " (" + c.strength + ")");
+              if (!hits.length) console.log("No signals detected.");
+              console.log("\nPartial scan only. Run a full scan before planning.");
+            ' >> "$GITHUB_STEP_SUMMARY"
+        shell: bash

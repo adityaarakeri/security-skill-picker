@@ -80,6 +80,11 @@ const profile = values.profile
   ? JSON.parse(await readFile(values.profile, 'utf8'))
   : await fingerprintRepo(repoRoot, catalog);
 
+if (profile.partial) {
+  console.error('A partial scan cannot be used for planning. Run fingerprint.mjs without --changed-since.');
+  process.exit(2);
+}
+
 const client = values.fixtures ? await fixtureClient(values.fixtures) : createSkillsClient();
 const baseOptions = { exclude: values.exclude, force: values.force, skip: values.skip };
 

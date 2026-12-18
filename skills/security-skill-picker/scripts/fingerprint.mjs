@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Scan a repository and print which security-relevant capabilities it has.
 //
-// Usage: node fingerprint.mjs [repo-dir] [--out profile.json] [--catalog path]
+// Usage: node fingerprint.mjs [repo-dir] [--changed-since <ref>] [--out profile.json] [--catalog path]
 
 import { resolve } from 'node:path';
 import { writeOutput } from './lib/output.mjs';
@@ -12,6 +12,7 @@ import { fingerprintRepo } from './lib/fingerprint.mjs';
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
+    'changed-since': { type: 'string' },
     out: { type: 'string' },
     catalog: { type: 'string', default: DEFAULT_CATALOG_PATH },
     help: { type: 'boolean', short: 'h' },
@@ -19,13 +20,14 @@ const { values, positionals } = parseArgs({
 });
 
 if (values.help) {
-  console.log('Usage: node fingerprint.mjs [repo-dir] [--out profile.json] [--catalog capabilities.json]');
+  console.log('Usage: node fingerprint.mjs [repo-dir] [--changed-since <ref>] [--out profile.json] [--catalog capabilities.json]');
   process.exit(0);
 }
 
 const root = resolve(positionals[0] ?? '.');
 const catalog = loadCatalog(values.catalog);
-const profile = await fingerprintRepo(root, catalog);
+const profile = await fingerprintRepo(root, catalog, { changedSince: values['changed-since'] });
+if (profile.partial) console.error('Partial scan of changed files only. Run a full scan before planning.');
 const json = `${JSON.stringify(profile, null, 2)}\n`;
 
 if (values.out) {
